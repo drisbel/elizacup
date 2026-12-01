@@ -3742,7 +3742,9 @@ table.standings.compact.history-table tbody td:nth-child(2){text-align:left!impo
 .live-match-body:has(.live-dated-line + .live-dated-line) .live-player-meta{height:36px;min-height:36px}
 </style>
 <style>.live-override-star{font-size:.72em;line-height:0;vertical-align:super;margin-left:1px;color:inherit}.live-override-notice{font-size:11px;line-height:1.3;text-align:center;padding:5px 8px;background:#fff3cd;color:#664d03;font-weight:600}</style>
-</head>
+<style>
+.sc-stats,.sc-divisions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 20px}.sc-divisions{grid-template-columns:repeat(5,minmax(0,1fr))}.sc-stat{border:1px solid var(--line,#aaa);border-radius:8px;padding:12px 8px;text-align:center;background:var(--panel,transparent)}.sc-stat strong{display:block;font-size:26px;line-height:1.1}.sc-stat small{display:block;font-size:12px;font-weight:600}.sc-bar{height:5px;background:#8883;border-radius:4px;overflow:hidden;margin-top:8px}.sc-bar i{display:block;height:100%;background:#24935b}.sc-filters{display:flex;gap:8px;margin:8px 0}.sc-filters select{font:inherit;padding:6px;max-width:50%}.sc-table{width:100%;min-width:0!important;table-layout:fixed}.sc-table th:first-child{width:31%}.sc-table th:nth-child(2){width:28%}.sc-table th:nth-child(3){width:10%}.sc-table th:nth-child(4){width:14%}.sc-table th:nth-child(5){width:17%}.sc-table td,.sc-table th{text-align:center;padding:6px 4px}.sc-table td:first-child,.sc-table td:nth-child(2),.sc-table th:first-child,.sc-table th:nth-child(2){text-align:left}.sc-team{display:flex;align-items:center;gap:6px;min-width:0}.sc-team img{width:28px;height:28px;object-fit:contain;flex-shrink:0}.sc-team span{min-width:0}.sc-team b,.sc-team small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sc-team small{font-size:10px;opacity:.7}.sc-opp{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sc-score{font-weight:700;white-space:nowrap}.sc-result{display:inline-block;padding:3px 6px;border-radius:5px;font-size:11px;font-weight:700}.sc-won{background:#d7f3df;color:#176333}.sc-lost,.sc-out{background:#f9d8d8;color:#9c2525}.sc-pending,.sc-tie{background:#eee;color:#555}@media(max-width:600px){.sc-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.sc-stat{padding:8px 3px}.sc-stat strong{font-size:20px}.sc-divisions{gap:3px}.sc-divisions strong{font-size:14px}.sc-table td,.sc-table th{font-size:10px;padding:5px 2px}.sc-team img{width:19px;height:19px}.sc-team{gap:3px}.sc-result{font-size:9px;padding:2px}.sc-team small{font-size:9px}}
+</style></head>
 <body>
 
 <!-- ---------- Top nav bar (desktop) ----------
@@ -3905,6 +3907,7 @@ table.standings.compact.history-table tbody td:nth-child(2){text-align:left!impo
     <div id="roddyContainer" class="state-msg">Loading leaderboard…</div>
   </section>
 
+  <section id="sokkahcupSection" style="display:none;"><div class="section-head"><h2>Sokkah Cup Tracker</h2><span class="sub">1,010-team sitewide knockout</span></div><div id="sokkahCupContent" class="state-msg">Loading cup…</div></section>
   <section id="facupSection" style="display:none;">
     <div class="section-head facup-fixtures-heading">
       <h2>Fixtures</h2><span class="sub" id="facupUpdated"></span>
@@ -4072,6 +4075,7 @@ const DIVISIONS = [
   { id: "d3b", label: "Division 3B",            pill: "Div. 3B", gid: "2079252892", sheetId: SHEET_ID, teams: 14, color: "#274e13", type: "division" },
   { id: "roddy", label: "Roddy Rodriguez Cup",  pill: "Roddy",   gid: "418105482", sheetId: SHEET_ID, teams: 66, color: "#000000", type: "roddy" },
   { id: "facup", label: "Eliza FA Cup",         pill: "FA Cup",  gid: "2398203",   sheetId: SHEET_ID, teams: 64, color: "#0a2f85", type: "facup" },
+  { id: "sokkahcup", label: "Sokkah Cup", pill: "Sokkah Cup", color: "#111111", type: "sokkahcup" },
   { id: "ecl",   label: "Eliza Champions League", pill: "ECL",   gid: "1490882074", sheetId: SHEET_ID, teams: 12, color: "#111111", type: "ecl" },
 
   // ---- 26/27 TEST PAGES ----
@@ -4314,7 +4318,7 @@ const NAV_LAYOUT = [
   { type: "single", id: "live" },
   { type: "single", id: "teams", label: "Team Profiles" },
   { type: "group", key: "divisions", label: "Divisions", ids: ["d1","d2a","d2b","d3a","d3b"] },
-  { type: "group", key: "cups", label: "Cups", ids: ["roddy","facup","ecl"] },
+  { type: "group", key: "cups", label: "Cups", ids: ["roddy","facup","ecl","sokkahcup"] },
   { type: "single", id: "honour" },
   { type: "single", id: "stats" },
   { type: "single", id: "history" },
@@ -4969,6 +4973,7 @@ function compLogoHtmlFor(division){
 
   const iconMap = {
     calendar: HOME_ICON_CALENDAR,
+    sokkahcup: HOME_ICON_TROPHY,
     honour: HOME_ICON_TROPHY,
     teams: HOME_ICON_TEAMS,
     stats: HOME_ICON_STATS,
@@ -5010,6 +5015,7 @@ function togglePageSections(){
   document.getElementById('tableSection').style.display = isDivision ? "" : "none";
   document.getElementById('fixturesSection').style.display = isDivision ? "" : "none";
   document.getElementById('roddySection').style.display = isRoddy ? "" : "none";
+  document.getElementById('sokkahcupSection').style.display = type === 'sokkahcup' ? '' : 'none';
   document.getElementById('facupSection').style.display = isFACup ? "" : "none";
   document.getElementById('eclSection').style.display = isECL ? "" : "none";
   document.getElementById('honourSection').style.display = isHonour ? "" : "none";
@@ -5042,7 +5048,7 @@ function togglePageSections(){
   const switcherEl = document.getElementById('compSwitcher');
   let switcherIds = null;
   if(isDivision) switcherIds = ["d1","d2a","d2b","d3a","d3b"];
-  else if(isRoddy || isFACup || isECL) switcherIds = ["roddy","facup","ecl"];
+  else if(isRoddy || isFACup || isECL || type === "sokkahcup") switcherIds = ["roddy","facup","ecl","sokkahcup"];
 
   if(switcherIds){
     switcherEl.innerHTML = switcherIds.map(id=>{
@@ -5824,6 +5830,49 @@ async function loadLiveCentre(){
  }catch(err){console.error('Live match centre:',err);el.className='state-msg error';el.textContent='Unable to load Live Match Centre: '+err.message;setStatus('Live scores unavailable',false);}
 }
 
+
+let sokkahCupData=[],sokkahCupRounds=[],sokkahCupRound=1,sokkahCupFilter='all',sokkahCupDivision='all';
+async function loadSokkahCup(){
+ const el=document.getElementById('sokkahCupContent');el.className='state-msg';el.textContent='Loading cup…';
+ try{
+ const url=name=>'https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&headers=0&sheet='+encodeURIComponent(name)+'&cachebust='+Date.now();
+ const read=async name=>{const res=await cachedFetch(url(name));if(!res.ok)throw Error(name+' HTTP '+res.status);return Papa.parse(await res.text(),{skipEmptyLines:false}).data;};
+ const [rows,exportRows]=await Promise.all([read('Sokkah Cup'),read('SOKKAH EXPORT')]);
+ const header=rows.findIndex(r=>String(r[0]).trim().toUpperCase()==='TEAM'&&r.some(v=>/^R1 OPPONENT$/i.test(String(v).trim())));
+ if(header<0)throw Error('Cup headers not found');
+ const divisions=new Map(exportRows.filter(r=>r[0]&&/\((D1|2A|2B|3A|3B)\)$/i.test(String(r[1]))).map(r=>[liveKey(r[0]),String(r[1]).match(/\((D1|2A|2B|3A|3B)\)$/i)[1].toUpperCase()]));
+ const h=rows[header].map(v=>String(v).trim().toUpperCase());
+ sokkahCupRounds=[...new Set(h.map(v=>v.match(/^R(\d+) OPPONENT$/)?.[1]).filter(Boolean).map(Number))].sort((a,b)=>a-b);
+ const val=(r,n,k)=>String(r[h.indexOf('R'+n+' '+k)]??'').trim();
+ const num=v=>v!==''&&Number.isFinite(Number(v.replace(/,/g,'')))?Number(v.replace(/,/g,'')):null;
+ sokkahCupData=rows.slice(header+1).filter(r=>String(r[0]??'').trim()).map(r=>({name:String(r[0]).trim(),division:divisions.get(liveKey(r[0]))||'—',rounds:sokkahCupRounds.map(n=>({n,opp:val(r,n,'OPPONENT'),rank:val(r,n,'RANK'),for:num(val(r,n,'FOR')),against:num(val(r,n,'AGAINST')),status:val(r,n,'STATUS').toLowerCase()}))}));
+ sokkahCupRound=[...sokkahCupRounds].reverse().find(n=>sokkahCupData.some(t=>t.rounds.some(r=>r.n===n&&r.opp)))||sokkahCupRounds[0];
+ renderSokkahCup();setStatus('Cup tracker updated');
+ }catch(e){el.className='state-msg error';el.textContent='Unable to load Sokkah Cup: '+e.message;setStatus('Cup data unavailable',false);}
+}
+function sokkahCupResult(r){
+ if(!r)return 'pending';
+ if(/^(won|win|advanced|bye|qualified)$/.test(r.status)||/^bye$/i.test(r.opp))return 'won';
+ if(/^(lost|loss|eliminated)$/.test(r.status))return 'lost';
+ if(/^(live|pending|scheduled)$/.test(r.status))return 'pending';
+ if(r.for===null||r.against===null)return 'pending';
+ return r.for>r.against?'won':r.for<r.against?'lost':'tie';
+}
+function renderSokkahCup(){
+ const el=document.getElementById('sokkahCupContent');el.className='';
+ const all=sokkahCupData.map(t=>{const r=t.rounds.find(r=>r.n===sokkahCupRound);const out=t.rounds.some(q=>q.n<sokkahCupRound&&sokkahCupResult(q)==='lost');return {...t,r,result:out?'out':sokkahCupResult(r)};});
+ const count=k=>all.filter(t=>t.result===k).length;
+ const alive=all.length-count('lost')-count('out');
+ const divs=['D1','2A','2B','3A','3B'];
+ const esc=liveEscape;
+ const label={won:'Advanced',lost:'Eliminated',out:'Eliminated',pending:'Pending',tie:'Tie pending'};
+ const filtered=all.filter(t=>(sokkahCupDivision==='all'||t.division===sokkahCupDivision)&&(sokkahCupFilter==='all'||(sokkahCupFilter==='alive'?!['lost','out'].includes(t.result):sokkahCupFilter==='eliminated'?['lost','out'].includes(t.result):t.result===sokkahCupFilter)));
+ const card=(n,l)=>'<div class="sc-stat"><strong>'+n+'</strong><small>'+l+'</small></div>';
+ el.innerHTML='<div class="round-tabs">'+sokkahCupRounds.map(n=>'<button class="round-tab'+(n===sokkahCupRound?' active':'')+'" data-sc-round="'+n+'">Round '+n+'</button>').join('')+'</div><div class="sc-stats">'+card(all.length,'Eliza entrants')+card(alive,'Still in contention')+card(count('won'),'Advanced this round')+card(count('lost')+count('out'),'Eliminated')+'</div><div class="section-head"><h2>Division survival</h2></div><div class="sc-divisions">'+divs.map(d=>{const ts=all.filter(t=>t.division===d),n=ts.filter(t=>!['lost','out'].includes(t.result)).length;return '<div class="sc-stat"><small>'+d+'</small><strong>'+n+' / '+ts.length+'</strong><div class="sc-bar"><i style="width:'+(ts.length?100*n/ts.length:0)+'%"></i></div></div>';}).join('')+'</div><div class="section-head"><h2>Round '+sokkahCupRound+' matchups</h2></div><div class="sc-filters"><select id="scDivision" aria-label="Division"><option value="all">All divisions</option>'+divs.map(d=>'<option>'+d+'</option>').join('')+'</select><select id="scFilter" aria-label="Result"><option value="all">All teams</option><option value="alive">Still in contention</option><option value="won">Advanced</option><option value="eliminated">Eliminated</option><option value="pending">Pending</option><option value="tie">Tied</option></select></div><div class="table-wrap"><table class="standings compact sc-table"><thead><tr><th>Eliza team</th><th>Opponent</th><th>Rank</th><th>Score</th><th>Status</th></tr></thead><tbody>'+filtered.map(t=>'<tr><td><div class="sc-team"><img src="logo/'+esc(teamLogoSlug(t.name))+'.png" onerror="this.style.display=\'none\'" alt=""><span><b title="'+esc(t.name)+'">'+esc(t.name)+'</b><small>'+esc(t.division)+'</small></span></div></td><td class="sc-opp" title="'+esc(t.r?.opp||'')+'">'+esc(t.r?.opp||'—')+'</td><td>'+esc(t.r?.rank||'—')+'</td><td class="sc-score">'+(t.r?.for==null?'—':t.r.for)+' – '+(t.r?.against==null?'—':t.r.against)+'</td><td><span class="sc-result sc-'+t.result+'">'+label[t.result]+'</span></td></tr>').join('')+'</tbody></table></div>'+(!filtered.length?'<div class="state-msg">No matching teams.</div>':'')+'<p class="sub">Results are based on the spreadsheet. Equal scores remain unresolved until an official outcome is entered.</p>';
+ el.querySelectorAll('[data-sc-round]').forEach(b=>b.onclick=()=>{sokkahCupRound=Number(b.dataset.scRound);renderSokkahCup();});
+ const d=el.querySelector('#scDivision'),f=el.querySelector('#scFilter');d.value=sokkahCupDivision;f.value=sokkahCupFilter;d.onchange=()=>{sokkahCupDivision=d.value;renderSokkahCup();};f.onchange=()=>{sokkahCupFilter=f.value;renderSokkahCup();};
+}
+
 async function load(){
   togglePageSections();
 
@@ -5839,6 +5888,7 @@ async function load(){
 
   setStatus("Connecting to live sheet…");
 
+  if(currentDivision.type === "sokkahcup"){ await loadSokkahCup(); return; }
   if(currentDivision.type === "live"){ await loadLiveCentre(); return; }
 
   if(currentDivision.type === "calendar"){
