@@ -3909,7 +3909,7 @@ table.standings.compact.history-table tbody td:nth-child(2){text-align:left!impo
     <div id="roddyContainer" class="state-msg">Loading leaderboard…</div>
   </section>
 
-  <section id="sokkahcupSection" style="display:none;"><div class="section-head"><h2>Sokkah Cup Tracker</h2><span class="sub">1,010-team sitewide knockout</span></div><div id="sokkahCupContent" class="state-msg">Loading cup…</div></section>
+  <section id="sokkahcupSection" style="display:none;"><div class="section-head"><h2>Sokkah Cup</h2></div><div id="sokkahCupContent" class="state-msg">Loading cup…</div></section>
   <section id="facupSection" style="display:none;">
     <div class="section-head facup-fixtures-heading">
       <h2>Fixtures</h2><span class="sub" id="facupUpdated"></span>
@@ -4972,7 +4972,7 @@ function compLogoPathFor(division){
 // that's safe.
 function compLogoHtmlFor(division){
   const filePath = compLogoPathFor(division);
-  if(division.type === "sokkahcup") return `<img src="${filePath}" alt="Sokkah Cup" style="background:#171c23;border-radius:12px;padding:10%;box-sizing:border-box;object-fit:contain;" onerror="this.style.display='none';">`;
+  if(division.type === "sokkahcup") return `<img src="${filePath}" alt="Sokkah Cup" style="background:#171c23;border-radius:12px;padding:3%;box-sizing:border-box;object-fit:contain;" onerror="this.style.display='none';">`;
   if(filePath) return `<img src="${filePath}" alt="" onerror="this.style.display='none';">`;
 
   const iconMap = {
