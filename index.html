@@ -4955,6 +4955,7 @@ function compLogoPathFor(division){
   if(division.type === "roddy") return "logo/roddy-logo.png";
   if(division.type === "facup") return "logo/fa-cup-logo.png";
   if(division.type === "ecl") return "logo/ecl-logo.png";
+  if(division.type === "sokkahcup") return "logo/sokkahlogo.png";
   return null;
 }
 
@@ -4971,6 +4972,7 @@ function compLogoPathFor(division){
 // that's safe.
 function compLogoHtmlFor(division){
   const filePath = compLogoPathFor(division);
+  if(division.type === "sokkahcup") return `<img src="${filePath}" alt="Sokkah Cup" style="background:#171c23;border-radius:12px;padding:10%;box-sizing:border-box;object-fit:contain;" onerror="this.style.display='none';">`;
   if(filePath) return `<img src="${filePath}" alt="" onerror="this.style.display='none';">`;
 
   const iconMap = {
