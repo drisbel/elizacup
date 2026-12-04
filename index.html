@@ -14526,6 +14526,12 @@ function renderSideLeagueFixtures(gw){
 // columns AD/AE/AF) splits them into their own labelled sections per
 // bracket value, with each match's description shown above its card — same
 // pattern as the cross-conference playoff seed row already used elsewhere.
+function fplBracketNote(key){
+  const name=String(key||"").toUpperCase();
+  if(name.includes("WIN")) return "Winners advance in the winners bracket; losers drop to the losers bracket.";
+  if(name.includes("LOS")) return "Winners advance in the losers bracket; losers are eliminated.";
+  return "";
+}
 function knockoutAwareFixtureGridHtml(fixtures){
   const hasBracket = fixtures.some(f => f.bracket);
   if(!hasBracket){
@@ -14552,6 +14558,7 @@ function knockoutAwareFixtureGridHtml(fixtures){
     const style = `background:${bannerColor(g.key)};${i>0 ? "margin-top:28px;" : ""}`;
     return `
     <div class="playoff-banner" style="${style}">${g.key || "Bracket"}</div>
+    ${fplBracketNote(g.key)?`<div class="fpl-bracket-note" style="font-size:13px;font-weight:600;margin:6px 0 12px;">${fplBracketNote(g.key)}</div>`:""}
     <div class="fixture-grid">
       ${g.fixtures.map(f => {
         const card = fplFixtureCardHtml(f);
@@ -17833,11 +17840,27 @@ async function elizaExportCompetitionFixtures(kind){
    const theme=opts.color||'#28427c';
    const channels=String(theme).match(/^#([0-9a-f]{6})$/i);
    if(channels){const v=channels[1],r=parseInt(v.slice(0,2),16),g=parseInt(v.slice(2,4),16),b=parseInt(v.slice(4,6),16);const lum=(.2126*r+.7152*g+.0722*b)/255;stage.style.setProperty('--eliza-winner-text',lum>.54||(r>135&&g>105&&b<135)?'#132d5a':'#ffe08a');}
-   const markup=matches.map(m=>`<details class="live-match"><summary class="live-match-summary"><div class="live-match-head" style="background:${escape(theme)};color:#fff">
+   const matchMarkup=items=>items.map(m=>`<details class="live-match"><summary class="live-match-summary"><div class="live-match-head" style="background:${escape(theme)};color:#fff">
       <div class="live-match-name live-match-left ${m.wa?'eliza-export-winning-side':''}"><span>${escape(m.a.name)}</span><img src="${escape(m.a.logo)}" alt=""></div>
       <strong class="live-match-score${m.upcoming?' live-match-versus':''}">${m.upcoming?'<span class="upcoming">v</span>':`<span class="${m.wa?'eliza-export-winning-score':''}">${escape(m.sa)}</span><span class="live-score-dash">–</span><span class="${m.wb?'eliza-export-winning-score':''}">${escape(m.sb)}</span>`}</strong>
       <div class="live-match-name live-match-right ${m.wb?'eliza-export-winning-side':''}"><img src="${escape(m.b.logo)}" alt=""><span>${escape(m.b.name)}</span></div>
       </div></summary></details>`).join('');
+   let markup=matchMarkup(matches);
+   if(opts.brackets){
+     const sections=[];
+     root.querySelectorAll('.playoff-banner').forEach(banner=>{
+       const key=banner.textContent.trim();
+       let grid=banner.nextElementSibling;
+       while(grid&&!grid.classList.contains('fixture-grid')&&!grid.classList.contains('playoff-banner'))grid=grid.nextElementSibling;
+       if(!grid?.classList.contains('fixture-grid'))return;
+       const items=gather(grid);if(!items.length)return;
+       const color=/WIN/i.test(key)?'#2563EB':/LOS/i.test(key)?'#EAB308':'#333333';
+       sections.push({key,items,color});
+     });
+     if(sections.length&&sections.reduce((n,s)=>n+s.items.length,0)===matches.length){
+       markup=sections.map(s=>`<div style="background:${s.color};color:${/LOS/i.test(s.key)?'#111':'#fff'};padding:9px 12px;font-family:Barlow,sans-serif;font-size:15px;font-weight:700;line-height:1.25;"><div style="font-size:19px;font-weight:800;text-transform:uppercase;">${escape(s.key)}</div><div>${escape(fplBracketNote(s.key))}</div></div>${matchMarkup(s.items)}`).join('');
+     }
+   }
    stage.innerHTML=`<div class="live-all-sections"><section class="live-comp-section">
       <h3 class="live-comp-heading">${opts.logo?`<img src="${escape(opts.logo)}" alt="">`:''}
       <span class="live-comp-title-link">${escape(opts.label)}</span><small>${escape(opts.round)}</small></h3>
@@ -17918,7 +17941,7 @@ async function elizaExportCompetitionFixtures(kind){
    const theme=typeof sideLeagueThemeColor==='function'?sideLeagueThemeColor(key,typeof sideLeagueActiveDiv!=='undefined'?sideLeagueActiveDiv:null):'#28427c';
    const selectedRound=root.querySelector('#sideLeagueRoundTabs .round-tab.active')?.textContent?.trim();
    const category=key==='fpl' ? ({premier:'Premier League',championship:'Championship',cup:'FPL Cup'}[sideLeagueActiveDiv]||'') : '';
-   render(wrapper,{label:category?label+' · '+category:label,round:selectedRound||roundLabel(root,'Fixtures'),color:theme,logo:null});
+   render(wrapper,{label:category?label+' · '+category:label,round:selectedRound||roundLabel(root,'Fixtures'),color:theme,logo:null,brackets:key==='fpl'&&sideLeagueActiveDiv==='cup'});
  },true);
 })();
 
