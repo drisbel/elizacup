@@ -14526,10 +14526,14 @@ function renderSideLeagueFixtures(gw){
 // columns AD/AE/AF) splits them into their own labelled sections per
 // bracket value, with each match's description shown above its card — same
 // pattern as the cross-conference playoff seed row already used elsewhere.
+function fplBracketTitle(key){
+  const name=String(key||"").trim();
+  return /^(winners|losers)$/i.test(name)?name+" Bracket":name||"Bracket";
+}
 function fplBracketNote(key){
   const name=String(key||"").toUpperCase();
-  if(name.includes("WIN")) return "Winners advance in the winners bracket; losers drop to the losers bracket.";
-  if(name.includes("LOS")) return "Winners advance in the losers bracket; losers are eliminated.";
+  if(name.includes("WIN")) return "Winners advance, losing teams drop to the losers bracket.";
+  if(name.includes("LOS")) return "Winners advance, losing teams are eliminated.";
   return "";
 }
 function knockoutAwareFixtureGridHtml(fixtures){
@@ -14557,7 +14561,7 @@ function knockoutAwareFixtureGridHtml(fixtures){
   return groups.map((g,i) => {
     const style = `background:${bannerColor(g.key)};${i>0 ? "margin-top:28px;" : ""}`;
     return `
-    <div class="playoff-banner" style="${style}">${g.key || "Bracket"}</div>
+    <div class="playoff-banner" style="${style}">${fplBracketTitle(g.key)}</div>
     ${fplBracketNote(g.key)?`<div class="fpl-bracket-note" style="font-size:13px;font-weight:600;margin:6px 0 12px;">${fplBracketNote(g.key)}</div>`:""}
     <div class="fixture-grid">
       ${g.fixtures.map(f => {
@@ -17858,7 +17862,7 @@ async function elizaExportCompetitionFixtures(kind){
        sections.push({key,items,color});
      });
      if(sections.length&&sections.reduce((n,s)=>n+s.items.length,0)===matches.length){
-       markup=sections.map(s=>`<div style="background:${s.color};color:${/LOS/i.test(s.key)?'#111':'#fff'};padding:9px 12px;font-family:Barlow,sans-serif;font-size:15px;font-weight:700;line-height:1.25;"><div style="font-size:19px;font-weight:800;text-transform:uppercase;">${escape(s.key)}</div><div>${escape(fplBracketNote(s.key))}</div></div>${matchMarkup(s.items)}`).join('');
+       markup=sections.map(s=>`<div style="background:${s.color};color:${/LOS/i.test(s.key)?'#111':'#fff'};padding:9px 12px;font-family:Barlow,sans-serif;font-size:15px;font-weight:700;line-height:1.25;"><div style="font-size:19px;font-weight:800;text-transform:uppercase;">${escape(fplBracketTitle(s.key))}</div><div>${escape(fplBracketNote(s.key))}</div></div>${matchMarkup(s.items)}`).join('');
      }
    }
    stage.innerHTML=`<div class="live-all-sections"><section class="live-comp-section">
