@@ -17862,7 +17862,7 @@ async function elizaExportCompetitionFixtures(kind){
        sections.push({key,items,color});
      });
      if(sections.length&&sections.reduce((n,s)=>n+s.items.length,0)===matches.length){
-       markup=sections.map(s=>`<div style="background:${s.color};color:${/LOS/i.test(s.key)?'#111':'#fff'};padding:9px 12px;font-family:Barlow,sans-serif;font-size:15px;font-weight:700;line-height:1.25;"><div style="font-size:19px;font-weight:800;text-transform:uppercase;">${escape(fplBracketTitle(s.key))}</div><div>${escape(fplBracketNote(s.key))}</div></div>${matchMarkup(s.items)}`).join('');
+       markup=sections.map(s=>`<div style="grid-column:1 / -1;width:100%;min-width:0;box-sizing:border-box;display:block;background:${s.color};color:${/LOS/i.test(s.key)?'#111':'#fff'};padding:9px 12px;font-family:Barlow,sans-serif;font-size:15px;font-weight:700;line-height:1.25;"><div style="font-size:19px;font-weight:800;text-transform:uppercase;">${escape(fplBracketTitle(s.key))}</div><div>${escape(fplBracketNote(s.key))}</div></div>${matchMarkup(s.items)}`).join('');
      }
    }
    stage.innerHTML=`<div class="live-all-sections"><section class="live-comp-section">
