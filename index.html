@@ -5132,9 +5132,9 @@ function liveApplyScoreOverrides(teams,map){
   let delta=0;
   for(const p of t.players){
    const rule=map.get([liveRoundNumber(t.gameweek),liveKey(p.name),liveALeagueLogo(p.club)||liveKey(p.club)].join('|'));
-   if(!rule||String(p.points??'').trim()===''||Number(p.points)!==rule.original||rule.original===rule.corrected)continue;
+   if(!rule||String(p.points??'').trim()===''||!Number.isFinite(Number(p.points))||rule.original===rule.corrected)continue;
    const diff=rule.corrected-rule.original;
-   p.points=String(rule.corrected);p.scoreOverride=true;
+   p.points=String(Number(p.points)+diff);p.scoreOverride=true;
    if(eligible(p))delta+=diff*(p===activeCaptain?2:1);
   }
   if(delta&&String(t.score??'').trim()!==''&&Number.isFinite(Number(t.score)))t.score=String(Number(t.score)+delta);
