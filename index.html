@@ -5723,26 +5723,31 @@ async function exportLiveCentreImage(){
     const heading=copy.querySelector('.live-comp-heading');
     if(heading){const suffix=document.createElement('small');suffix.textContent=` · Part ${part+1} of ${parts}`;heading.appendChild(suffix);}
    }
-   // Keep every score on the same grid baseline in exported match cards.
-   // A background underline does not affect text metrics or move the score.
+   // Measure score digits and correction marks separately; keep the dash fixed.
    copy.querySelectorAll('.live-match-score:not(.live-match-versus)').forEach(pair=>{
-    pair.querySelectorAll('span').forEach(score=>{
-     score.style.setProperty('display','block','important');
-     score.style.setProperty('line-height','1.25','important');
-     score.style.setProperty('align-self','center','important');
-     score.style.setProperty('padding','0','important');
-     score.style.setProperty('margin','0','important');
-     score.style.setProperty('border','0','important');
-     score.style.setProperty('vertical-align','baseline','important');
-     score.style.setProperty('text-decoration','none','important');
-     score.style.setProperty('box-shadow','none','important');
+    pair.style.setProperty('grid-template-columns','minmax(0,1fr) 10px minmax(0,1fr)','important');
+    pair.style.setProperty('width','100%','important');
+    pair.style.setProperty('column-gap','3px','important');
+    [...pair.children].forEach((score,i)=>{
+     score.style.cssText+=';display:flex!important;align-items:baseline!important;justify-content:center!important;line-height:1.25!important;padding:0!important;margin:0!important;border:0!important;text-decoration:none!important;box-shadow:none!important;background:none!important;white-space:nowrap!important;min-width:0!important;';
+     if(score.classList.contains('live-score-dash'))return;
+     const star=score.querySelector('.live-override-star');
+     const number=document.createElement('span');
+     number.textContent=[...score.childNodes].filter(n=>n!==star).map(n=>n.textContent).join('').trim();
+     number.style.cssText='display:inline-block!important;flex:none!important;line-height:1.25!important;white-space:nowrap!important;';
      if(score.classList.contains('live-match-winner')||score.classList.contains('live-match-protected')){
-      score.style.setProperty('background-image','linear-gradient(currentColor,currentColor)','important');
-      score.style.setProperty('background-size','100% 2px','important');
-      score.style.setProperty('background-position','center bottom','important');
-      score.style.setProperty('background-repeat','no-repeat','important');
+      number.style.cssText+='background-image:linear-gradient(currentColor,currentColor)!important;background-size:100% 2px!important;background-position:center bottom!important;background-repeat:no-repeat!important;';
      }
+     score.replaceChildren(number);
+     if(star){
+      star.style.cssText='display:inline-block!important;flex:none!important;font-size:.55em!important;line-height:1!important;position:relative!important;top:-.48em!important;vertical-align:baseline!important;margin:0 0 0 1px!important;padding:0!important;letter-spacing:0!important;';
+      score.appendChild(star);
+     }
+     score.style.setProperty('justify-content',i===0?'flex-end':'flex-start','important');
     });
+   });
+   copy.querySelectorAll('.live-match-head').forEach(head=>{
+    if(head.querySelector('.live-match-score:not(.live-match-versus)'))head.style.setProperty('grid-template-columns','minmax(0,1fr) 106px minmax(0,1fr)','important');
    });
    grid.appendChild(copy);
    document.body.appendChild(stage);
