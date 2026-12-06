@@ -7420,9 +7420,11 @@ async function loadRoddyOverrides(){
  roddyDisplayEntries=entries;
  try{
   const rules=await liveReadScoreOverrides();roddyDebug.overrideRules=rules.size;if(!rules.size)return;
-  const url='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent(LIVE_EXPORT_SHEET)+'&cachebust='+Date.now();
+  const url='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:json&sheet='+encodeURIComponent(LIVE_EXPORT_SHEET)+'&range=A1:DL100&headers=1&cachebust='+Date.now();
   const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);
-  const teams=parseLiveExport(Papa.parse(await res.text(),{skipEmptyLines:false}).data);
+  const body=await res.text(),payload=JSON.parse(body.slice(body.indexOf('{'),body.lastIndexOf('}')+1));
+  if(payload.status==='error')throw Error('Sokkah export query failed');
+  const teams=parseLiveExport([payload.table.cols.map(c=>c.label),...payload.table.rows.map(r=>r.c.map(c=>c?.f??c?.v??''))]);
   roddyDebug.overrideSquads=teams.length;
   const byName=new Map(teams.flatMap(t=>[[liveKey(t.name),t],[liveKey(t.fantasy),t]]));
   for(const e of entries){
@@ -7445,7 +7447,7 @@ async function loadRoddyOverrides(){
    entries.sort((a,b)=>b.total-a.total||a.pos-b.pos);
    entries.forEach((e,i)=>{const old=e.pos;e.pos=i+1;if(Number.isFinite(e.movement))e.movement+=old-e.pos;});
   }
- }catch(err){console.warn('Roddy score corrections unavailable',err);}
+ }catch(err){roddyDebug.overrideError=String(err);console.warn('Roddy score corrections unavailable',err);}
 }
 function renderRoddy(){
   const el = document.getElementById('roddyContainer');
@@ -7486,7 +7488,7 @@ function renderRoddy(){
   });
   html += `</tbody></table></div>`;
   el.innerHTML = html+(displayEntries.some(e=>e.overrideDelta)?'<div class="live-override-notice">* Scores include temporary Sokkah corrections. Overall ranks remain official Sokkah ranks.</div>':'');
-  document.getElementById('roddyUpdated').textContent = roddyEntries.length + " entries";
+  document.getElementById('roddyUpdated').textContent = roddyEntries.length + " entries" + (roddyDebug.overrideError ? " · Corrections unavailable: "+roddyDebug.overrideError : " · Corrections: "+(roddyDebug.overrideRules??0)+" rules / "+(roddyDebug.overrideSquads??0)+" squads / "+(roddyDebug.adjustedTeams??0)+" teams");
 }
 
 // Roddy leaderboard graphic: top ten featured, then two equal columns for the rest.
