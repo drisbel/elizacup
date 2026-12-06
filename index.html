@@ -7424,7 +7424,7 @@ async function loadRoddyOverrides(){
   const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);
   const body=await res.text(),payload=JSON.parse(body.slice(body.indexOf('{'),body.lastIndexOf('}')+1));
   if(payload.status==='error')throw Error('Sokkah export query failed');
-  const teams=parseLiveExport([payload.table.cols.map(c=>c.label),...payload.table.rows.map(r=>r.c.map(c=>c?.f??c?.v??''))]);
+  const teams=parseLiveExport([payload.table.cols.map(c=>c.label),...payload.table.rows.map(r=>Array.from({length:116},(_,i)=>r.c?.[i]?.v??r.c?.[i]?.f??''))]);
   roddyDebug.overrideSquads=teams.length;
   const byName=new Map(teams.flatMap(t=>[[liveKey(t.name),t],[liveKey(t.fantasy),t]]));
   for(const e of entries){
@@ -7434,12 +7434,13 @@ async function loadRoddyOverrides(){
    const captain=t.players.find(p=>liveCaptainKey(p)==='C');
    const out=captain&&(liveSubstitutionStatus(captain)==='off'||['dnp','bye'].includes(liveMatchStatusInfo(captain).kind));
    const active=t.players.find(p=>eligible(p)&&!liveEffectiveBench(p)&&liveCaptainKey(p)===(out?'VC':'C'));
-   let delta=0;
+   let delta=0, matched=0;
    for(const p of t.players){
     if(!eligible(p)||String(p.points??'').trim()===''||!Number.isFinite(Number(p.points)))continue;
     const rule=rules.get([liveRoundNumber(t.gameweek),liveKey(p.name),liveALeagueLogo(p.club)||liveKey(p.club)].join('|'));
-    if(rule&&Number(p.points)!==rule.corrected)delta+=(rule.corrected-rule.original)*(p===active?(tc?3:2):1);
+    if(rule&&Number(p.points)!==rule.corrected){matched++;delta+=(rule.corrected-rule.original)*(p===active?(tc?3:2):1);}
    }
+   if(matched){e.overrideApplied=true;}
    if(delta){e.round=String(Number(e.round)+delta);e.total+=delta;e.overrideDelta=delta;}
   }
   roddyDebug.adjustedTeams=entries.filter(e=>e.overrideDelta).length;
@@ -7469,9 +7470,9 @@ function renderRoddy(){
       <td class="league-change-col">${positionMovementHtml(e.movement)}</td>
       <td class="roddy-team"><img src="logo/${teamLogoSlug(e.team)}.png" alt="" class="table-team-logo" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${teamPlaceholderLogoDataUri(e.team)}';}">${sideLeagueTeamLink(e.team)}</td>
       <td><span class="roddy-div-tag" style="background:${divColor};">${getDivisionShortLabel(e.division)}</span></td>
-      <td class="pts roddy-total-focus">${e.total}${liveOverrideMark(e.overrideDelta)}</td>
+      <td class="pts roddy-total-focus">${e.total}${liveOverrideMark(e.overrideApplied||e.overrideDelta)}</td>
       <td>${e.chip || "—"}</td>
-      <td>${e.round || "—"}${liveOverrideMark(e.overrideDelta)}</td>
+      <td>${e.round || "—"}${liveOverrideMark(e.overrideApplied||e.overrideDelta)}</td>
       ${e.chips.map((c,i) => {
         const chipName = ["TC","BB"][i];
         const chipType = ["tc","bb"][i];
@@ -7503,7 +7504,7 @@ async function exportRoddyImage(){
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmt=v=>v===null||v===undefined||String(v).trim()===''?'—':esc(v);
   const logo=e=>`<span class="re-logo-box"><img src="logo/${encodeURIComponent(teamLogoSlug(e.team))}.png" crossorigin="anonymous" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${teamPlaceholderLogoDataUri(e.team)}'}"></span>`;
-  const table=(items,featured)=>`<table class="roddy-export-table ${featured?'roddy-export-featured':''}"><colgroup><col style="width:37px"><col style="width:45px"><col><col style="width:52px"><col style="width:61px"><col style="width:56px"><col style="width:48px"><col style="width:62px"></colgroup><thead><tr><th>POS</th><th>CHG</th><th>TEAM</th><th>DIV</th><th>TOTAL</th><th>ROUND</th><th>CHIP</th><th>OVERALL</th></tr></thead><tbody>${items.map(e=>{const color=getDivisionColorByLabel(e.division);return `<tr style="--row-div-color:${color};background:${color};color:#fff"><td class="re-pos">${e.pos}</td><td class="re-change">${positionMovementHtml(e.movement)}</td><td><div class="re-team">${logo(e)}<span class="re-team-name">${esc(e.team)}</span></div></td><td><span class="re-div" style="background:${color}">${esc(getDivisionShortLabel(e.division))}</span></td><td class="re-total">${fmt(e.total)}${liveOverrideMark(e.overrideDelta)}</td><td class="re-score">${highestRoundScore!==null&&String(e.round??"").trim()!==""&&Number(e.round)===highestRoundScore?`<span class="re-best-round">${fmt(e.round)}</span>`:fmt(e.round)}${liveOverrideMark(e.overrideDelta)}</td><td class="re-chip">${fmt(e.chip)}</td><td class="re-rank">${fmt(e.overall)}</td></tr>`}).join('')}</tbody></table>`;
+  const table=(items,featured)=>`<table class="roddy-export-table ${featured?'roddy-export-featured':''}"><colgroup><col style="width:37px"><col style="width:45px"><col><col style="width:52px"><col style="width:61px"><col style="width:56px"><col style="width:48px"><col style="width:62px"></colgroup><thead><tr><th>POS</th><th>CHG</th><th>TEAM</th><th>DIV</th><th>TOTAL</th><th>ROUND</th><th>CHIP</th><th>OVERALL</th></tr></thead><tbody>${items.map(e=>{const color=getDivisionColorByLabel(e.division);return `<tr style="--row-div-color:${color};background:${color};color:#fff"><td class="re-pos">${e.pos}</td><td class="re-change">${positionMovementHtml(e.movement)}</td><td><div class="re-team">${logo(e)}<span class="re-team-name">${esc(e.team)}</span></div></td><td><span class="re-div" style="background:${color}">${esc(getDivisionShortLabel(e.division))}</span></td><td class="re-total">${fmt(e.total)}${liveOverrideMark(e.overrideApplied||e.overrideDelta)}</td><td class="re-score">${highestRoundScore!==null&&String(e.round??"").trim()!==""&&Number(e.round)===highestRoundScore?`<span class="re-best-round">${fmt(e.round)}</span>`:fmt(e.round)}${liveOverrideMark(e.overrideApplied||e.overrideDelta)}</td><td class="re-chip">${fmt(e.chip)}</td><td class="re-rank">${fmt(e.overall)}</td></tr>`}).join('')}</tbody></table>`;
   const stage=document.createElement('div');stage.className='roddy-export-stage';
   stage.style.cssText='position:fixed;left:-16000px;top:0;width:1190px;box-sizing:border-box;z-index:-1;background:#f3f6fc;padding:22px 25px 27px;color:#16243e;font-family:Barlow,Arial,sans-serif';
   stage.innerHTML=`<div class="re-header"><img class="re-header-logo" src="logo/roddy-logo.png" crossorigin="anonymous" alt="Roddy Rodriguez Cup logo"><div class="re-header-text"><div class="re-kicker">ELIZA CUP · 2026/27</div><div class="re-title">RODDY RODRIGUEZ CUP</div><div class="re-subtitle">Leaderboard · ${ordered.length} teams</div></div></div><div class="re-top-block"><div class="re-section-title">TOP 10</div>${table(top,true)}</div><div class="re-section-title re-remaining-title">REMAINING TEAMS</div><div class="re-columns"><div>${table(remaining.slice(0,halfway),false)}</div><div>${table(remaining.slice(halfway),false)}</div></div>${ordered.some(e=>e.overrideDelta)?'<div class="live-override-notice">* Scores include temporary Sokkah corrections. Overall ranks remain official Sokkah ranks.</div>':''}`;
