@@ -5111,15 +5111,10 @@ async function liveReadScoreOverrides(){
  try{
   // GViz infers a single type per column. B1 is a checkbox but B3:B contains player names,
   // so querying both together can silently turn the master checkbox into null.
-  const read=async range=>{
-   const url='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:json&sheet=SCORE%20OVERRIDES&range='+encodeURIComponent(range)+'&headers=0&cachebust='+Date.now();
-   const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);
-   const body=await res.text();
-   const payload=JSON.parse(body.slice(body.indexOf('{'),body.lastIndexOf('}')+1));
-   if(payload.status==='error')throw Error('Score overrides query failed');
-   return (payload.table?.rows||[]).map(row=>(row.c||[]).map(cell=>cell?.v??cell?.f??''));
-  };
-  const [master,rows]=await Promise.all([read('B1:B1'),read('A3:F200')]);
+  const url='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/export?format=csv&gid=6052606&range=A1:F200&cachebust='+Date.now();
+  const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);
+  const raw=Papa.parse(await res.text(),{skipEmptyLines:false}).data;
+  const master=[[raw[0]?.[1]]],rows=raw.slice(2);
   const enabled=v=>['true','1'].includes(String(v).trim().toLowerCase());
   if(!enabled(master[0]?.[0]))return new Map();
   const map=new Map();
@@ -7420,11 +7415,10 @@ async function loadRoddyOverrides(){
  roddyDisplayEntries=entries;
  try{
   const rules=await liveReadScoreOverrides();roddyDebug.overrideRules=rules.size;if(!rules.size)return;
-  const url='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:json&sheet='+encodeURIComponent(LIVE_EXPORT_SHEET)+'&range=A1:DL100&headers=1&cachebust='+Date.now();
+  // Fetch the exact rectangular export without GViz type inference or header rewriting.
+  const url='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/export?format=csv&gid=1112394011&range=A1:DL100&cachebust='+Date.now();
   const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);
-  const body=await res.text(),payload=JSON.parse(body.slice(body.indexOf('{'),body.lastIndexOf('}')+1));
-  if(payload.status==='error')throw Error('Sokkah export query failed');
-  const teams=parseLiveExport([payload.table.cols.map(c=>c.label),...payload.table.rows.map(r=>Array.from({length:116},(_,i)=>r.c?.[i]?.v??r.c?.[i]?.f??''))]);
+  const teams=parseLiveExport(Papa.parse(await res.text(),{skipEmptyLines:true}).data);
   roddyDebug.overrideSquads=teams.length;
   const byName=new Map();
   for(const t of teams)if(t.fantasy)byName.set(liveKey(t.fantasy),t);
