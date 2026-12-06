@@ -5147,7 +5147,7 @@ function parseLiveExport(rows){
   // Accept either a header row or data-only rows in the known export layout.
   const clean=rows.filter(row=>row.some(v=>String(v??'').trim()));
   if(!clean.length)return [];
-  const expected=['eliza name','team_name','gameweek','score','score_without_chip','rank','gameweek_rank','season_points','chip','score_status'];
+  const expected=['eliza name','cup name','team_name','gameweek','score','score_without_chip','rank','gameweek_rank','season_points','chip','score_status'];
   for(let i=0;i<15;i++)for(const suffix of ['name','captain','pos','club','points','status'])expected.push(`player_${i}_${suffix}`);
   const first=clean[0].map(v=>String(v??'').trim().toLowerCase());
   const hasHeader=first.includes('team_name')&&first.includes('player_0_name');
@@ -5167,7 +5167,7 @@ function parseLiveExport(rows){
       club:liveField(row,header,`player_${i}_club`),
       points:liveField(row,header,`player_${i}_points`),
       status:liveField(row,header,`player_${i}_status`),
-      matchStatus:String(row[101+i]??'').trim(),
+      matchStatus:hasHeader?liveField(row,header,`player_${i}_match_status`):String(row[expected.length+i]??'').trim(),
       bench:i>=11
     })).filter(p=>p.name);
     // Match Centre head-to-head uses the score WITHOUT chip boosts (SOKKAH EXPORT column F).
@@ -7412,7 +7412,7 @@ async function loadRoddyOverrides(){
  roddyDisplayEntries=entries;
  try{
   const rules=await liveReadScoreOverrides();if(!rules.size)return;
-  const url='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&headers=0&sheet='+encodeURIComponent(LIVE_EXPORT_SHEET)+'&cachebust='+Date.now();
+  const url='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent(LIVE_EXPORT_SHEET)+'&cachebust='+Date.now();
   const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);
   const teams=parseLiveExport(Papa.parse(await res.text(),{skipEmptyLines:false}).data);
   const byName=new Map(teams.flatMap(t=>[[liveKey(t.name),t],[liveKey(t.fantasy),t]]));
