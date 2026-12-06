@@ -5109,9 +5109,12 @@ function liveField(row,head,key){ const index=head.indexOf(key); return index<0?
 // Temporary score corrections, controlled by SCORE OVERRIDES!B1 and column F.
 async function liveReadScoreOverrides(){
  try{
-  const url='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&sheet=SCORE%20OVERRIDES&range=A1:F200&headers=0&cachebust='+Date.now();
+  const url='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:json&sheet=SCORE%20OVERRIDES&range=A1:F200&headers=0&cachebust='+Date.now();
   const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);
-  const rows=Papa.parse(await res.text(),{skipEmptyLines:false}).data;
+  const body=await res.text();
+  const payload=JSON.parse(body.slice(body.indexOf('{'),body.lastIndexOf('}')+1));
+  if(payload.status==='error')throw Error('Score overrides query failed');
+  const rows=(payload.table?.rows||[]).map(row=>Array.from({length:6},(_,i)=>row.c?.[i]?.v??''));
   const enabled=v=>String(v).trim().toLowerCase()==='true';
   if(!enabled(rows[0]?.[1]))return new Map();
   const map=new Map();
@@ -7411,10 +7414,11 @@ async function loadRoddyOverrides(){
  const entries=roddyEntries.map(e=>({...e}));
  roddyDisplayEntries=entries;
  try{
-  const rules=await liveReadScoreOverrides();if(!rules.size)return;
+  const rules=await liveReadScoreOverrides();roddyDebug.overrideRules=rules.size;if(!rules.size)return;
   const url='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent(LIVE_EXPORT_SHEET)+'&cachebust='+Date.now();
   const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);
   const teams=parseLiveExport(Papa.parse(await res.text(),{skipEmptyLines:false}).data);
+  roddyDebug.overrideSquads=teams.length;
   const byName=new Map(teams.flatMap(t=>[[liveKey(t.name),t],[liveKey(t.fantasy),t]]));
   for(const e of entries){
    const t=byName.get(liveKey(e.team));if(!t||String(e.round).trim()===''||!Number.isFinite(Number(e.round)))continue;
@@ -7431,6 +7435,7 @@ async function loadRoddyOverrides(){
    }
    if(delta){e.round=String(Number(e.round)+delta);e.total+=delta;e.overrideDelta=delta;}
   }
+  roddyDebug.adjustedTeams=entries.filter(e=>e.overrideDelta).length;
   if(entries.some(e=>e.overrideDelta)){
    entries.sort((a,b)=>b.total-a.total||a.pos-b.pos);
    entries.forEach((e,i)=>{const old=e.pos;e.pos=i+1;if(Number.isFinite(e.movement))e.movement+=old-e.pos;});
