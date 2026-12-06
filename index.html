@@ -7410,42 +7410,35 @@ function hexToSolidTint(hex, alpha){
 }
 
 let roddyDisplayEntries=null;
+function roddyCorrectionAudit(entries,rows,overrides){
+ const key=v=>String(v??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const rules=new Map(overrides.slice(2).filter(r=>['true','1'].includes(String(r[5]).toLowerCase())&&r[1]&&r[2]&&r[3]!=null&&r[4]!=null).map(r=>[[Number(r[0]),key(r[1]),key(r[2])].join('|'),Number(r[4])-Number(r[3])]));
+ const squads=new Map(rows.filter(r=>r[0]&&Number(r[3])>0).map(r=>[key(r[0]),r]));
+ let matchedTeams=0;
+ if(!['true','1'].includes(String(overrides[0]?.[1]).toLowerCase()))return {entries,rules:0,squads:squads.size,matchedTeams};
+ for(const e of entries){
+ const t=squads.get(key(e.team));if(!t)continue;matchedTeams++;
+ const ps=Array.from({length:15},(_,i)=>({i,n:t[11+i*6],c:key(t[12+i*6]),club:t[14+i*6],p:t[15+i*6],st:key(t[16+i*6]),m:key(t[101+i])}));
+ const bb=['bb','benchboost'].includes(key(t[9])),tc=['tc','triplecaptain'].includes(key(t[9]));
+ const eligible=p=>(bb||p.st==='subbedon'||(p.i<11&&p.st!=='subbedoff'))&&!['dnp','bye'].includes(p.m);
+ const c=ps.find(p=>['c','captain'].includes(p.c));const active=c&&eligible(c)?c:ps.find(p=>['vc','vicecaptain'].includes(p.c)&&eligible(p));
+ let delta=0,matched=0;
+ for(const p of ps){const d=rules.get([Number(t[3]),key(p.n),key(p.club)].join('|'));if(d&&eligible(p)&&p.p!=null&&String(p.p).trim()!==''&&Number.isFinite(Number(p.p))){matched++;delta+=d*(p===active?(tc?3:2):1);}}
+ if(matched){e.overrideApplied=true;e.overrideDelta=delta;e.round=String(Number(e.round)+delta);e.total+=delta;}
+ e.overrideAudit={matched,delta};
+ }
+ return {entries,rules:rules.size,squads:squads.size,matchedTeams};
+}
 async function loadRoddyOverrides(){
- const entries=roddyEntries.map(e=>({...e}));
- roddyDisplayEntries=entries;
+ const entries=roddyEntries.map(e=>({...e}));roddyDisplayEntries=entries;
  try{
-  const rules=await liveReadScoreOverrides();roddyDebug.overrideRules=rules.size;if(!rules.size)return;
-  // Fetch the exact rectangular export without GViz type inference or header rewriting.
-  const url='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/export?format=csv&gid=1112394011&range=A1:DL100&cachebust='+Date.now();
-  const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);
-  const teams=parseLiveExport(Papa.parse(await res.text(),{skipEmptyLines:true}).data);
-  roddyDebug.overrideSquads=teams.length;
-  const byName=new Map();
-  for(const t of teams)if(t.fantasy)byName.set(liveKey(t.fantasy),t);
-  for(const t of teams)if(t.name)byName.set(liveKey(t.name),t);
-  for(const e of entries){
-   const t=byName.get(liveKey(e.team));if(!t||String(e.round).trim()===''||!Number.isFinite(Number(e.round)))continue;
-   const chip=liveKey(t.chip),bb=['bb','benchboost'].includes(chip),tc=['tc','triplecaptain'].includes(chip);
-   const eligible=p=>(bb||!liveEffectiveBench(p))&&!['dnp','bye','pending'].includes(liveMatchStatusInfo(p).kind);
-   const captain=t.players.find(p=>liveCaptainKey(p)==='C');
-   const out=captain&&(liveSubstitutionStatus(captain)==='off'||['dnp','bye'].includes(liveMatchStatusInfo(captain).kind));
-   const active=t.players.find(p=>eligible(p)&&!liveEffectiveBench(p)&&liveCaptainKey(p)===(out?'VC':'C'));
-   let delta=0, matched=0;
-   for(const p of t.players){
-    if(!eligible(p)||String(p.points??'').trim()===''||!Number.isFinite(Number(p.points)))continue;
-    const rule=rules.get([liveRoundNumber(t.gameweek),liveKey(p.name),liveALeagueLogo(p.club)||liveKey(p.club)].join('|'));
-    if(rule&&rule.original!==rule.corrected){matched++;delta+=(rule.corrected-rule.original)*(p===active?(tc?3:2):1);}
-   }
-   if(matched){e.overrideApplied=true;}
-   e.overrideAudit={matched,delta};
-   if(delta){e.round=String(Number(e.round)+delta);e.total+=delta;e.overrideDelta=delta;}
-  }
-  roddyDebug.adjustedTeams=entries.filter(e=>e.overrideDelta).length;
-  roddyDebug.audit=entries.map(e=>({team:e.team,round:e.round,total:e.total,...e.overrideAudit}));
-  if(entries.some(e=>e.overrideDelta)){
-   entries.sort((a,b)=>b.total-a.total||a.pos-b.pos);
-   entries.forEach((e,i)=>{const old=e.pos;e.pos=i+1;if(Number.isFinite(e.movement))e.movement+=old-e.pos;});
-  }
+ const read=async(gid,range)=>{const url='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&gid='+gid+'&range='+range+'&headers=0&cachebust='+Date.now();const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);return Papa.parse(await res.text(),{skipEmptyLines:false}).data;};
+ const [rows,overrides]=await Promise.all([read(1112394011,'A1:DL100'),read(6052606,'A1:F200')]);
+ const result=roddyCorrectionAudit(entries,rows,overrides);
+ roddyDebug.overrideRules=result.rules;roddyDebug.overrideSquads=result.squads;roddyDebug.matchedTeams=result.matchedTeams;
+ roddyDebug.adjustedTeams=entries.filter(e=>e.overrideDelta).length;
+ roddyDebug.audit=entries.map(e=>({team:e.team,round:e.round,total:e.total,...e.overrideAudit}));
+ if(entries.some(e=>e.overrideDelta)){entries.sort((a,b)=>b.total-a.total||a.pos-b.pos);entries.forEach((e,i)=>{const old=e.pos;e.pos=i+1;if(Number.isFinite(e.movement))e.movement+=old-e.pos;});}
  }catch(err){roddyDebug.overrideError=String(err);console.warn('Roddy score corrections unavailable',err);}
 }
 function renderRoddy(){
