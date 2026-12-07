@@ -1029,6 +1029,19 @@
 #wheelFullscreenRight:has(.wheel-ecl-grid) .wheel-ecl-empty{font-size:clamp(12px,1.7vh,17px)}
 
 </style>
+<style>
+/* Centre completed ECL groups only; keep the live wheel side panel unchanged. */
+#wheelFullscreenResultsGrid .wheel-ecl-grid,.wheel-social-export .wheel-ecl-grid{max-width:760px;margin:0 auto;width:100%;box-sizing:border-box}
+#wheelFullscreenResultsGrid .wheel-ecl-slot,.wheel-social-export .wheel-ecl-slot{justify-content:center;text-align:center}
+#wheelFullscreenResultsGrid .wheel-ecl-position,.wheel-social-export .wheel-ecl-position{flex:0 0 30px;text-align:center}
+.wheel-social-export:has(.wheel-ecl-grid) .wheel-ecl-grid{max-width:1000px;gap:12px}
+.wheel-social-export .wheel-ecl-group{padding:12px 20px}
+.wheel-social-export .wheel-ecl-group h3{font-size:28px}
+.wheel-social-export .wheel-ecl-slot{padding:7px 4px;gap:12px}
+.wheel-social-export .wheel-ecl-slot img{width:44px;height:44px}
+.wheel-social-export .wheel-ecl-team{font-size:30px}
+.wheel-social-export .wheel-ecl-position{font-size:20px}
+</style>
 </head>
 <body>
 
@@ -3387,7 +3400,12 @@ function drawStart(){
   wheelEclPot2Remaining=shuffleArray(b);drawPot=shuffleArray(a.length?a:b);drawWheelDisplayPot=drawPot.slice();drawPending=null;drawFixtures=[];
   $("drawResumeBtn").style.display="inline-block";$("drawSpinBtn").disabled=false;$("drawWheelPick").style.display="none";
   if(wheelFullscreenResultsActive)hideWheelResultsView();
-  renderDrawShared();resetWheelMatchupInfo();drawRenderWheel();enterWheelFullscreen();return;
+  renderDrawShared();resetWheelMatchupInfo();drawRenderWheel();enterWheelFullscreen();
+  // ECL returns early, so preload current standings independently of FA Cup odds.
+  Promise.all([loadWheelRoddyData(),...Object.keys(WHEEL_DIVISION_TABS).map(loadWheelStandings),loadWheelCurrentSeason()]).then(()=>{
+    const shown=$("drawWheelPickName")?.textContent;
+    if(wheelEclMode()&&shown&&$("drawWheelPick").style.display!=="none")wheelRenderPickStats(shown);
+  });return;
  }
   const teams = $("drawTeamInput").value.split("\n").map(t=>t.trim()).filter(Boolean);
   if(teams.length < 2){
@@ -3846,9 +3864,9 @@ function wheelRenderPickStats(name){
  // Always show current season and cup history, even if the odds feed has no row.
  const key=wheelBilbbetKey(name);
  const div=getTeamDivision(name);
- const current=div&&wheelStandingsCache[div]?.[key];
+ const current=div&&(wheelStandingsCache[div]?.[key]||Object.entries(wheelStandingsCache[div]||{}).find(([n])=>wheelBilbbetKey(n)===key)?.[1]);
  const divisionText=current&&current.pos?((div==='D1'?'ELIZA':div)+' - '+wheelOrdinal(current.pos)):'—';
- const roddy=wheelCurrentRoddy.get(key)||'—';
+ const roddy=wheelCurrentRoddy.get(key)||(wheelRoddyEntries.find(e=>wheelBilbbetKey(e.team)===key)?.roddyPos?wheelRoddyEntries.find(e=>wheelBilbbetKey(e.team)===key).roddyPos+' / 66':'—');
  const parts=[["Division",divisionText],["Roddy",roddy]];
  const season='<div class="wheel-bilbbet-season">26/27 SEASON</div><div class="wheel-bilbbet-season-row">'+parts.map(([k,v])=>'<div class="wheel-bilbbet-stat"><small>'+escapeHtml(k)+'</small><strong>'+escapeHtml(String(v))+'</strong></div>').join("")+"</div>";
  const matches=wheelPreviousCupMatches.get(key)||[];
