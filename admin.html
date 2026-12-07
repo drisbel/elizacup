@@ -1045,8 +1045,8 @@
 <style>
 .ecl-fixture-row{display:grid;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);align-items:center;gap:8px;border-top:1px solid #354259;padding:5px 3px;color:white;flex:1;min-height:0}
 .ecl-fixture-row>b{text-align:center;color:#ffdd00}
-.ecl-fixture-side{display:flex;align-items:center;gap:8px;min-width:0;font:800 clamp(15px,2.4vh,26px)/1.1 "Barlow Condensed",sans-serif;justify-content:flex-start}
-.ecl-fixture-side.away{justify-content:flex-end;text-align:right}
+.ecl-fixture-side{display:flex;align-items:center;gap:8px;min-width:0;font:800 clamp(15px,2.4vh,26px)/1.1 "Barlow Condensed",sans-serif;justify-content:flex-end;text-align:right}
+.ecl-fixture-side.away{justify-content:flex-start;text-align:left}
 .ecl-fixture-side .wheel-social-logo{flex:0 0 clamp(24px,4.5vh,48px);height:clamp(24px,4.5vh,48px);display:flex;align-items:center;justify-content:center}
 .ecl-fixture-side img{width:100%;height:100%;object-fit:contain}
 .ecl-fixture-tbd{color:#8993a4;font-size:14px;justify-content:center}
@@ -3400,7 +3400,7 @@ function renderWheelEclGroups(){return `<div class="wheel-ecl-grid">${["A","B","
 let eclFixtureStage=false,eclFixtureGroup=0,eclFixturePicks=[[],[],[]];
 const eclFixtureRounds=[{gw:8,pairs:[[0,1],[2,3]]},{gw:10,pairs:[[0,2],[3,1]]},{gw:13,pairs:[[0,3],[1,2]]}];
 function renderEclFixtureCards(all=false){
- const side=(name,away)=>name?'<span class="ecl-fixture-side '+(away?'away':'')+'">'+(away?'':wheelFixtureLogo(name))+'<span>'+escapeHtml(name)+'</span>'+(away?wheelFixtureLogo(name):'')+'</span>':'<span class="ecl-fixture-side ecl-fixture-tbd">Awaiting draw</span>';
+ const side=(name,away)=>name?'<span class="ecl-fixture-side '+(away?'away':'')+'">'+(away?wheelFixtureLogo(name):'')+'<span>'+escapeHtml(name)+'</span>'+(away?'':wheelFixtureLogo(name))+'</span>':'<span class="ecl-fixture-side ecl-fixture-tbd">Awaiting draw</span>';
  return '<div class="wheel-ecl-grid ecl-fixture-grid">'+eclFixtureRounds.map((md,i)=>'<section class="wheel-ecl-group"><h3>MATCHDAY '+(i+1)+' - GW'+md.gw+'</h3>'+(all?[0,1,2]:[eclFixtureGroup]).map(g=>(all?'<div class="ecl-fixture-group-label">GROUP '+'ABC'[g]+'</div>':'')+md.pairs.map(([a,b])=>'<div class="ecl-fixture-row">'+side(eclFixturePicks[g][a],false)+'<b>V</b>'+side(eclFixturePicks[g][b],true)+'</div>').join('')).join('')+'</section>').join('')+'</div>';
 }
 function startEclFixtureGroup(g){
