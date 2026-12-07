@@ -1042,7 +1042,19 @@
 .wheel-social-export .wheel-ecl-team{font-size:30px}
 .wheel-social-export .wheel-ecl-position{font-size:20px}
 </style>
-</head>
+<style>
+.ecl-fixture-row{display:grid;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);align-items:center;gap:8px;border-top:1px solid #354259;padding:5px 3px;color:white;flex:1;min-height:0}
+.ecl-fixture-row>b{text-align:center;color:#ffdd00}
+.ecl-fixture-side{display:flex;align-items:center;gap:8px;min-width:0;font:800 clamp(15px,2.4vh,26px)/1.1 "Barlow Condensed",sans-serif;justify-content:flex-start}
+.ecl-fixture-side.away{justify-content:flex-end;text-align:right}
+.ecl-fixture-side .wheel-social-logo{flex:0 0 clamp(24px,4.5vh,48px);height:clamp(24px,4.5vh,48px);display:flex;align-items:center;justify-content:center}
+.ecl-fixture-side img{width:100%;height:100%;object-fit:contain}
+.ecl-fixture-tbd{color:#8993a4;font-size:14px;justify-content:center}
+.ecl-fixture-group-label{text-align:center;color:#aab9d1;font-weight:700;margin-top:5px}
+#wheelFullscreenResultsGrid .ecl-fixture-grid,.wheel-social-export .ecl-fixture-grid{max-width:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#wheelFullscreenResultsGrid .ecl-fixture-side,.wheel-social-export .ecl-fixture-side{font-size:18px}
+.wheel-social-export .ecl-fixture-side .wheel-social-logo{flex-basis:36px;height:36px}
+</style></head>
 <body>
 
 <header>
@@ -1650,7 +1662,7 @@
           <div style="text-align:center;margin-bottom:10px;">
             <button class="btn btn-primary" id="drawSpinBtn" disabled>Spin the Wheel</button>
             <button class="btn btn-primary" id="wheelEclSwitchPotBtn" type="button" style="display:none;">Switch Pots — Show Pot 2</button>
-            <button class="btn btn-primary" id="wheelCompleteDrawBtn" style="display:none;">✓ Complete Draw</button>
+            <button class="btn btn-primary" id="wheelEclFixturesBtn" type="button" style="display:none" onclick="advanceEclFixtures()">Draw Fixtures</button><button class="btn btn-primary" id="wheelCompleteDrawBtn" style="display:none;">✓ Complete Draw</button>
           </div>
           <div class="draw-pick-box wheel-pick-inline wheel-pick-floating" id="drawWheelPick">
             <div class="kicker">Just drawn</div>
@@ -3378,8 +3390,30 @@ function wheelEclNextSlot(){
  return null;
 }
 function renderWheelEclGroups(){return `<div class="wheel-ecl-grid">${["A","B","C"].map(group=>`<section class="wheel-ecl-group"><h3>GROUP ${group}</h3>${wheelEclGroups[group].map((team,i)=>`<div class="wheel-ecl-slot"><span class="wheel-ecl-position">${group}${i+1}</span>${team?`<img src="logo/${teamLogoSlug(wheelLogoTeamName(team))}.png" alt="" onerror="${teamLogoOnErrorAttr(wheelLogoTeamName(team))}"><span class="wheel-ecl-team">${escapeHtml(team)}</span>`:`<span class="wheel-ecl-empty">Awaiting draw…</span>`}</div>`).join("")}</section>`).join("")}</div>`}
+let eclFixtureStage=false,eclFixtureGroup=0,eclFixturePicks=[[],[],[]];
+const eclFixtureRounds=[{gw:8,pairs:[[0,1],[2,3]]},{gw:10,pairs:[[0,2],[3,1]]},{gw:13,pairs:[[0,3],[1,2]]}];
+function renderEclFixtureCards(all=false){
+ const side=(name,away)=>name?'<span class="ecl-fixture-side '+(away?'away':'')+'">'+(away?'':wheelFixtureLogo(name))+'<span>'+escapeHtml(name)+'</span>'+(away?wheelFixtureLogo(name):'')+'</span>':'<span class="ecl-fixture-side ecl-fixture-tbd">Awaiting draw</span>';
+ return '<div class="wheel-ecl-grid ecl-fixture-grid">'+eclFixtureRounds.map((md,i)=>'<section class="wheel-ecl-group"><h3>MATCHDAY '+(i+1)+' - GW'+md.gw+'</h3>'+(all?[0,1,2]:[eclFixtureGroup]).map(g=>(all?'<div class="ecl-fixture-group-label">GROUP '+'ABC'[g]+'</div>':'')+md.pairs.map(([a,b])=>'<div class="ecl-fixture-row">'+side(eclFixturePicks[g][a],false)+'<b>V</b>'+side(eclFixturePicks[g][b],true)+'</div>').join('')).join('')+'</section>').join('')+'</div>';
+}
+function startEclFixtureGroup(g){
+ eclFixtureGroup=g;drawPot=wheelEclGroups['ABC'[g]].slice();drawWheelDisplayPot=drawPot.slice();
+ $("drawWheelPick").style.display="none";$("drawSpinBtn").disabled=false;
+ $("drawWheelCanvas").style.transition="none";$("drawWheelCanvas").style.transform="rotate(0deg)";
+ $("wheelFullscreenTitle").textContent="ECL FIXTURE DRAW";
+ $("wheelFullscreenFixturesPane").querySelector("h2").textContent="GROUP "+"ABC"[g]+" FIXTURES";
+ updateWheelEclSwitchButton();renderDrawShared();drawRenderWheel();updateWheelCompleteDrawButtonVisibility();
+ if(wheelFullscreenActive)setWheelSize(computeFullscreenWheelSize());
+}
+function advanceEclFixtures(){
+ if(drawSpinning||!wheelEclMode()||wheelEclPickNumber!==12)return;
+ if(!eclFixtureStage){eclFixtureStage=true;eclFixturePicks=[[],[],[]];if(wheelFullscreenResultsActive)hideWheelResultsView();startEclFixtureGroup(0);}
+ else if(eclFixturePicks[eclFixtureGroup].length===4&&eclFixtureGroup<2)startEclFixtureGroup(eclFixtureGroup+1);
+}
 function updateWheelEclSwitchButton(){
  const btn=$("wheelEclSwitchPotBtn");if(!btn)return;
+ const next=$("wheelEclFixturesBtn");
+ if(next){const ready=wheelEclMode()&&wheelEclPickNumber===12&&!drawSpinning&&(!eclFixtureStage||(eclFixtureGroup<2&&eclFixturePicks[eclFixtureGroup].length===4));next.style.display=ready?"inline-block":"none";next.textContent=eclFixtureStage?"Next Group — "+"ABC"[eclFixtureGroup+1]:"Draw Fixtures";}
  btn.style.display=wheelEclMode()&&wheelEclAwaitingSwitch?"inline-block":"none";
  $("drawSpinBtn").style.display=wheelEclAwaitingSwitch?"none":"inline-block";
 }
@@ -3392,6 +3426,7 @@ function wheelEclSwitchPot(){
  $("drawSpinBtn").disabled=!drawPot.length;
 }
 function drawStart(){
+ eclFixtureStage=false;eclFixtureGroup=0;eclFixturePicks=[[],[],[]];
  if(wheelEclMode()){
   const a=wheelConferenceInputTeams("wheelEclPot1"),b=wheelConferenceInputTeams("wheelEclPot2");
   if(a.length+b.length!==12){alert("ECL requires 12 teams total across both pots.");return}
@@ -3480,6 +3515,7 @@ function drawStart(){
 }
 
 function drawReset(){
+ eclFixtureStage=false;eclFixtureGroup=0;eclFixturePicks=[[],[],[]];
   wheelEclGroups={A:[null,null,null,null],B:[null,null,null,null],C:[null,null,null,null]};wheelEclPot2Remaining=[];wheelEclPickNumber=0;wheelEclPot1Count=0;wheelEclAwaitingSwitch=false;updateWheelEclSwitchButton();
   drawPot = [];
   drawWheelDisplayPot = [];
@@ -3507,7 +3543,7 @@ function resetWheelMatchupInfo(){
 }
 
 function isWheelDrawComplete(){
-  return wheelEclMode()?wheelEclPickNumber===12:!drawPot.length && drawPending===null && drawFixtures.length>0;
+  return wheelEclMode()?(eclFixtureStage?eclFixturePicks.every(p=>p.length===4):wheelEclPickNumber===12):!drawPot.length && drawPending===null && drawFixtures.length>0;
 }
 
 // Shows/hides the "Complete Draw" button (only meaningful — and only
@@ -3628,7 +3664,7 @@ function showWheelResultsView(){
   $("wheelFullscreenColumns").style.display = "none";
 
   const titleEl = $("wheelFullscreenResultsTitle");
-  const titleText = $("wheelTitleInput").value.trim();
+  const titleText = wheelEclMode()&&eclFixtureStage?"ECL FIXTURE DRAW":$("wheelTitleInput").value.trim();
   if(titleText){
     titleEl.textContent = titleText;
     titleEl.style.display = "block";
@@ -3638,7 +3674,7 @@ function showWheelResultsView(){
 
   const grid=$("wheelFullscreenResultsGrid");
   const cols=drawFixtures.length>=12?3:drawFixtures.length>=4?2:1;
-  grid.innerHTML=wheelEclMode()?renderWheelEclGroups():wheelFixtureColumns(drawFixtures,cols);
+  grid.innerHTML=wheelEclMode()?(eclFixtureStage?renderEclFixtureCards(true):renderWheelEclGroups()):wheelFixtureColumns(drawFixtures,cols);
   grid.querySelectorAll('img').forEach(img=>{
     img.addEventListener('load',()=>wheelFitLogoImages(grid),{once:true});
   });
@@ -3684,8 +3720,8 @@ async function exportWheelResultsImage(){
   const stage=document.createElement("div");
   stage.className="wheel-social-export";
   stage.style.cssText="position:fixed;left:-20000px;top:0;width:1600px;box-sizing:border-box;padding:28px;background:#10151f;color:#fff;z-index:-1";
-  const title=$("wheelTitleInput").value.trim()||"FIXTURE DRAW";
-  stage.innerHTML='<div class="wheel-social-heading"><div>ELIZA CUP 2026/27</div><h1>'+escapeHtml(title)+'</h1><div>'+(wheelEclMode()?'3 GROUPS':drawFixtures.length+' FIXTURES')+'</div></div>'+(wheelEclMode()?renderWheelEclGroups():wheelFixtureColumns(drawFixtures));
+  const title=wheelEclMode()&&eclFixtureStage?"ECL FIXTURE DRAW":$("wheelTitleInput").value.trim()||"FIXTURE DRAW";
+  stage.innerHTML='<div class="wheel-social-heading"><div>ELIZA CUP 2026/27</div><h1>'+escapeHtml(title)+'</h1><div>'+(wheelEclMode()?(eclFixtureStage?'18 FIXTURES':'3 GROUPS'):drawFixtures.length+' FIXTURES')+'</div></div>'+(wheelEclMode()?(eclFixtureStage?renderEclFixtureCards(true):renderWheelEclGroups()):wheelFixtureColumns(drawFixtures));
   document.body.appendChild(stage);
   try{
     await Promise.all([...stage.querySelectorAll("img")].map(img=>new Promise(resolve=>{
@@ -3751,6 +3787,7 @@ function updateWheelDrawType(){
   drawReset();
 }
 function drawRecordPick(picked){
+ if(wheelEclMode()&&eclFixtureStage){eclFixturePicks[eclFixtureGroup].push(picked);return;}
  if(wheelEclMode()){
   const next=wheelEclNextSlot();if(!next)throw Error("No empty ECL group slot");const [group,slot]=next;wheelEclGroups[group][slot]=picked;wheelEclPickNumber++;
   if(wheelEclPickNumber===wheelEclPot1Count && wheelEclPot1Count>0 && wheelEclPot2Remaining.length){wheelEclAwaitingSwitch=true;}
@@ -3976,6 +4013,7 @@ function fitWheelConferenceViewport(){
 }
 window.addEventListener('resize',()=>requestAnimationFrame(fitWheelConferenceViewport));
 function renderDrawShared(){
+ if(wheelEclMode()&&eclFixtureStage){$("drawPotCount").textContent="Group "+"ABC"[eclFixtureGroup]+" — "+(drawPot.length?drawPot.length+" teams remaining":"complete");$("drawFixtureList").innerHTML=renderEclFixtureCards();return;}
  if(wheelEclMode()){$("drawPotCount").textContent=wheelEclPickNumber===12?"ECL draw complete.":wheelEclAwaitingSwitch?"Pot 1 complete — click Switch Pots to reveal Pot 2.":`Pot ${wheelEclPickNumber<wheelEclPot1Count?1:2}: ${drawPot.length} teams remaining`;$("drawFixtureList").innerHTML=renderWheelEclGroups();return;}
   $("drawPotCount").textContent = drawPot.length || drawPending !== null
     ? `${drawPot.length} team${drawPot.length===1?"":"s"} remaining in the pot`
