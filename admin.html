@@ -1030,6 +1030,7 @@
 
 
 .ecl-overview,.ecl-final-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%;font-family:"Barlow Condensed",sans-serif}.ecl-overview .wheel-ecl-group,.ecl-final-grid .wheel-ecl-group{padding:12px;color:white}.ecl-overview-row{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:6px;padding:12px 0;border-top:1px solid #354259;font-size:clamp(14px,1.6vw,25px)}.ecl-overview.with-odds .ecl-overview-row{grid-template-columns:minmax(0,1fr) 65px 50px}.ecl-overview-head{font-size:13px;text-align:center;color:#ffdd00}.ecl-overview-head span:first-child{text-align:left}.ecl-overview-row strong{text-align:center;color:#ffdd00}.ecl-overview-team{display:flex;align-items:center;gap:7px;min-width:0;font-weight:800}.ecl-overview-team .wheel-social-logo{flex:0 0 36px;height:36px}.ecl-overview-team img{width:100%;height:100%;object-fit:contain}.ecl-final-md h4{text-align:center;color:#ffdd00;margin:12px 0 5px;font-size:clamp(14px,1.5vw,22px)}.ecl-final-grid .ecl-fixture-side{font-size:clamp(10px,1.05vw,16px);gap:4px;white-space:nowrap}.ecl-final-grid .ecl-fixture-side>span:not(.wheel-social-logo){min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ecl-final-grid .ecl-fixture-side .wheel-social-logo{flex:0 0 clamp(16px,1.75vw,25px);width:clamp(16px,1.75vw,25px);height:clamp(16px,1.75vw,25px);min-width:0}.ecl-final-grid .ecl-fixture-side .wheel-social-logo img{max-width:100%!important;max-height:100%!important;width:auto!important;height:auto!important;object-fit:contain!important}.ecl-final-grid .ecl-fixture-row{gap:3px;padding:6px 0;grid-template-columns:minmax(0,1fr) 12px minmax(0,1fr);height:clamp(32px,3.4vw,46px);box-sizing:border-box;flex:none}.ecl-final-grid .wheel-ecl-group{display:grid;grid-template-rows:auto repeat(3,1fr);align-items:stretch}.ecl-final-grid .ecl-final-md{min-width:0}.ecl-final-grid .ecl-final-md h4{line-height:1.2;white-space:nowrap}
+#wheelEclIntro{flex:1;min-width:0;min-height:0;flex-direction:column;color:#fff;background:#101823;padding:clamp(10px,2vh,24px) clamp(12px,2vw,32px);box-sizing:border-box;gap:8px;overflow:auto}#wheelEclIntro header{text-align:center}#wheelEclIntro header small{color:#ffdd00;font-weight:800;letter-spacing:.12em}#wheelEclIntro h1{font:800 clamp(25px,4vh,48px)/1 'Barlow Condensed',sans-serif;margin:4px 0} .ecl-intro-grid{display:grid;grid-template-columns:1.15fr 1fr 1.15fr;gap:12px;flex:1;min-height:0}.ecl-intro-grid section{background:#080b10;padding:clamp(8px,1.3vh,16px);border-radius:8px;min-width:0;overflow:auto}.ecl-intro-grid h2{font:800 clamp(17px,2.6vh,28px)/1.1 'Barlow Condensed',sans-serif;color:#ffdd00;margin:0 0 6px}.ecl-intro-grid h3{font-size:clamp(12px,1.9vh,20px);margin:6px 0;color:#fff}.ecl-intro-grid p{font-size:clamp(12px,1.8vh,18px);line-height:1.25;margin:5px 0 9px}.ecl-intro-team{display:flex;align-items:center;gap:8px;min-height:clamp(23px,4.8vh,52px);border-bottom:1px solid #ffffff20;font-size:clamp(11px,1.8vh,18px);line-height:1.05}.ecl-intro-team img{width:clamp(20px,3.8vh,40px)!important;height:clamp(20px,3.8vh,40px)!important;object-fit:contain;flex-shrink:0}.ecl-intro-team small{display:block;color:#c7ced8;font-size:.72em;margin-top:2px}.ecl-intro-schedule{display:flex;gap:12px;border-bottom:1px solid #ffffff25;padding:3px 0;font-size:clamp(12px,1.8vh,18px)}.ecl-intro-schedule b{color:#ffdd00;min-width:48px}#wheelEclIntro footer{text-align:center;flex-shrink:0}@media(max-width:760px){.ecl-intro-grid{grid-template-columns:1fr;min-height:auto}.ecl-intro-grid section{overflow:visible}}
 </style>
 <style>
 /* Centre completed ECL groups only; keep the live wheel side panel unchanged. */
@@ -1804,7 +1805,7 @@
 
 <div id="wheelFullscreenOverlay" class="wheel-fullscreen-overlay" style="display:none;">
   <button type="button" id="wheelExitFullscreenBtn" class="wheel-fullscreen-exit">✕ Exit Full Screen</button>
-  <div class="wheel-fullscreen-columns" id="wheelFullscreenColumns">
+  <div id="wheelEclIntro" style="display:none"></div><div class="wheel-fullscreen-columns" id="wheelFullscreenColumns">
     <div class="wheel-fullscreen-left" id="wheelFullscreenLeft">
       <h1 id="wheelPlainTitle" class="wheel-fullscreen-title on-dark" style="display:none;"></h1>
     </div>
@@ -4912,6 +4913,38 @@ function computeFullscreenWheelSize(){
   return Math.max(220, Math.floor(Math.min(availW, availH, 800)));
 }
 
+function showEclDrawIntro(){
+ const qualified=[
+    {team:'SAUCE FC',method:'DECL - WINNER'},
+    {team:'BC UNITED ZEBRAS',method:'ELIZA CUP - WINNER'},
+    {team:'HARVEY FREKES',method:'DIVISION 2A - WINNER'},
+    {team:'JARVIS ZEBRAS',method:'DIVISION 2B - WINNER'},
+    {team:'AFC BIG RED PORT',method:'DIVISION 3A - WINNER'},
+    {team:'FULLY SCICLUNA',method:'DIVISION 3B - WINNER'},
+    {team:'BIG MAC FC',method:'FA CUP - WINNER (Replaces Jarvis Zebras as Next Best Roddy)'},
+    {team:"SILVERMAN'S XI",method:'RODDY'},
+    {team:'NANISTATE',method:'ELIZA CUP - 2ND PLACE'},
+    {team:'ALASKAN BULL WORMS',method:'ELIZA CUP - 3RD PLACE'},
+    {team:'GIVE US WANG',method:'ELIZA CUP - 4TH PLACE'},
+    {team:'VICTORYRULES',method:'ELIZA CUP - 5TH PLACE'}
+  ];
+  const pots=[
+    {title:'POT 1',description:'Non-Division 1 teams',teams:[
+      'AFC BIG RED PORT',"SILVERMAN'S XI",'FULLY SCICLUNA'
+    ]},
+    {title:'POT 2',description:'Division 1 teams',teams:[
+      'ALASKAN BULL WORMS','BC UNITED ZEBRAS','BIG MAC FC',
+      'GIVE US WANG','HARVEY FREKES','JARVIS ZEBRAS',
+      'NANISTATE','SAUCE FC','VICTORYRULES'
+    ]}
+  ];
+ const schedule=[['8','MATCHDAY 1'],['10','MATCHDAY 2'],['13','MATCHDAY 3'],['15','QUARTER-FINALS'],['18','SEMI-FINALS'],['20','FINAL']];
+ const team=(n,d='')=>'<div class="ecl-intro-team">'+wheelFixtureLogo(n)+'<div><strong>'+escapeHtml(n)+'</strong>'+(d?'<small>'+escapeHtml(d)+'</small>':'')+'</div></div>';
+ $("wheelEclIntro").innerHTML='<header><small>ELIZA CHAMPIONS LEAGUE</small><h1>HOW THE DRAW WORKS</h1></header><div class="ecl-intro-grid"><section><h2>QUALIFIED TEAMS</h2>'+qualified.map(t=>team(t.team,t.method)).join('')+'</section><section><h2>POTS</h2>'+pots.map(p=>'<h3>'+p.title+' — '+p.description+'</h3>'+p.teams.map(n=>team(n)).join('')).join('')+'</section><section><h2>GROUP STAGE DRAW</h2><p><b>Pot 1</b> fills groups from the bottom:</p><h3>A4 → B4 → C4 → A3 → …</h3><p>This ensures each group contains at least one non-Division 1 team.</p><p><b>Pot 2</b> fills remaining places:</p><h3>A1 → B1 → C1 → A2 → …</h3><h2>GROUPS &amp; QUALIFICATION</h2><p>The top two teams from each group advance. The two highest-ranked qualified teams receive byes directly to the semi-finals. The other four compete in the quarter-finals.</p><h2>SCHEDULE</h2>'+schedule.map(([gw,r])=>'<div class="ecl-intro-schedule"><b>GW'+gw+'</b><span>'+r+'</span></div>').join('')+'<small>Schedule subject to change due to unexpected byes or double gameweeks.</small></section></div><footer><button class="btn btn-primary" type="button" onclick="closeEclDrawIntro()">Begin Group Draw →</button></footer>';
+ $("wheelFullscreenColumns").style.display="none";$("wheelEclIntro").style.display="flex";
+}
+function closeEclDrawIntro(){ $("wheelEclIntro").style.display="none";$("wheelFullscreenColumns").style.display="flex";requestAnimationFrame(()=>setWheelSize(computeFullscreenWheelSize()));}
+
 async function enterWheelFullscreen(){
   if(wheelFullscreenActive) return;
   wheelFullscreenActive = true;
@@ -4977,6 +5010,7 @@ async function enterWheelFullscreen(){
   }
   setWheelSize(computeFullscreenWheelSize());
 
+  if(wheelEclMode()&&!eclFixtureStage&&wheelEclPickNumber===0)showEclDrawIntro();
   const overlay = $("wheelFullscreenOverlay");
   if(overlay.requestFullscreen){
     // The true fullscreen transition can itself change the viewport size
@@ -4998,6 +5032,7 @@ window.addEventListener("resize", () => {
 function exitWheelFullscreen(){
   if(!wheelFullscreenActive) return;
   wheelFullscreenActive = false;
+  $("wheelEclIntro").style.display="none";$("wheelFullscreenColumns").style.display="flex";
 
   if(wheelFullscreenResultsActive){
     wheelFullscreenResultsActive = false;
