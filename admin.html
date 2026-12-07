@@ -1054,6 +1054,13 @@
 #wheelFullscreenResultsGrid .ecl-fixture-grid,.wheel-social-export .ecl-fixture-grid{max-width:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 #wheelFullscreenResultsGrid .ecl-fixture-side,.wheel-social-export .ecl-fixture-side{font-size:18px}
 .wheel-social-export .ecl-fixture-side .wheel-social-logo{flex-basis:36px;height:36px}
+</style><style>
+@keyframes wheelCenteredPop{
+ 0%{transform:translate(-50%,-50%) scale(.8);opacity:0}
+ 60%{transform:translate(-50%,-50%) scale(1.06);opacity:1}
+ 100%{transform:translate(-50%,-50%) scale(1);opacity:1}
+}
+.draw-pick-box.wheel-pick-floating.pop{animation:wheelCenteredPop .45s cubic-bezier(.34,1.56,.64,1)}
 </style></head>
 <body>
 
@@ -3398,7 +3405,7 @@ function renderEclFixtureCards(all=false){
 }
 function startEclFixtureGroup(g){
  eclFixtureGroup=g;drawPot=wheelEclGroups['ABC'[g]].slice();drawWheelDisplayPot=drawPot.slice();
- $("drawWheelPick").style.display="none";$("drawSpinBtn").disabled=false;
+ $("drawWheelPick").dataset.pickToken=String(Number($("drawWheelPick").dataset.pickToken||0)+1); $("drawWheelPick").style.display="none";$("drawSpinBtn").disabled=false;
  $("drawWheelCanvas").style.transition="none";$("drawWheelCanvas").style.transform="rotate(0deg)";
  $("wheelFullscreenTitle").textContent="ECL FIXTURE DRAW";
  $("wheelFullscreenFixturesPane").querySelector("h2").textContent="GROUP "+"ABC"[g]+" FIXTURES";
@@ -3421,7 +3428,7 @@ function wheelEclSwitchPot(){
  if(!wheelEclMode()||!wheelEclAwaitingSwitch||drawSpinning)return;
  wheelEclAwaitingSwitch=false;drawPot=wheelEclPot2Remaining.slice();drawWheelDisplayPot=drawPot.slice();
  $("drawWheelCanvas").style.transition="none";$("drawWheelCanvas").style.transform="rotate(0deg)";
- $("drawWheelPick").style.display="none";
+ $("drawWheelPick").dataset.pickToken=String(Number($("drawWheelPick").dataset.pickToken||0)+1); $("drawWheelPick").style.display="none";
  updateWheelEclSwitchButton();drawRenderWheel();renderDrawShared();
  $("drawSpinBtn").disabled=!drawPot.length;
 }
@@ -3433,7 +3440,7 @@ function drawStart(){
   if(new Set([...a,...b].map(x=>x.toLowerCase().trim())).size!==12){alert("Each ECL team must be unique.");return}
   wheelEclGroups={A:[null,null,null,null],B:[null,null,null,null],C:[null,null,null,null]};wheelEclPickNumber=0;wheelEclPot1Count=a.length;wheelEclAwaitingSwitch=false;updateWheelEclSwitchButton();
   wheelEclPot2Remaining=shuffleArray(b);drawPot=shuffleArray(a.length?a:b);drawWheelDisplayPot=drawPot.slice();drawPending=null;drawFixtures=[];
-  $("drawResumeBtn").style.display="inline-block";$("drawSpinBtn").disabled=false;$("drawWheelPick").style.display="none";
+  $("drawResumeBtn").style.display="inline-block";$("drawSpinBtn").disabled=false;$("drawWheelPick").dataset.pickToken=String(Number($("drawWheelPick").dataset.pickToken||0)+1); $("drawWheelPick").style.display="none";
   if(wheelFullscreenResultsActive)hideWheelResultsView();
   renderDrawShared();resetWheelMatchupInfo();drawRenderWheel();enterWheelFullscreen();
   // ECL returns early, so preload current standings independently of FA Cup odds.
@@ -3525,7 +3532,7 @@ function drawReset(){
   wheelConferenceAllocations = { "3A": [], "3B": [] };
   drawSpinning = false;
   $("drawSpinBtn").disabled = true;
-  $("drawWheelPick").style.display = "none";
+  $("drawWheelPick").dataset.pickToken=String(Number($("drawWheelPick").dataset.pickToken||0)+1); $("drawWheelPick").style.display = "none";
   renderDrawShared();
   resetWheelMatchupInfo();
   if(wheelFullscreenResultsActive) hideWheelResultsView();
@@ -3929,36 +3936,36 @@ function wheelDrawNameNote(name){
   return previous ? "(formerly "+previous+")" : wheelFirstSeasonTeams.has(key) ? "1st Eliza season" : "";
 }
 function showDrawPick(boxId, nameId, name, logoImgId){
-  const box = $(boxId);
-  $(nameId).textContent = name;
+  const box=$(boxId);
+  const token=String(Number(box.dataset.pickToken||0)+1);box.dataset.pickToken=token;
+  box.style.display="none";
+  box.classList.remove("pop");
+  $(nameId).textContent=name;
   if(boxId==="drawWheelPick"){
     const noteEl=$("drawWheelPickNote");
-    if(noteEl){
-      const note=wheelDrawNameNote(name);
-      noteEl.textContent=note;
-      noteEl.style.display=note?"block":"none";
-    }
+    if(noteEl){const note=wheelDrawNameNote(name);noteEl.textContent=note;noteEl.style.display=note?"block":"none";}
     wheelRenderPickStats(name);
   }
-  if(logoImgId){
-    const logoEl = $(logoImgId);
-    const logoName = wheelLogoTeamName(name);
-    logoEl.dataset.fallback = "";
-    logoEl.onerror = () => {
-      if(!logoEl.dataset.fallback){
-        logoEl.dataset.fallback = "1";
-        logoEl.src = teamPlaceholderLogoDataUri(logoName);
-      }else{
-        logoEl.style.display = "none";
-      }
-    };
-    logoEl.src = `logo/${teamLogoSlug(logoName)}.png`;
-    logoEl.style.display = "block";
-  }
-  box.style.display = "block";
-  box.classList.remove("pop");
-  void box.offsetWidth; // force reflow so the animation restarts on repeat picks
-  box.classList.add("pop");
+  const reveal=()=>{
+    box.style.display="block";
+    void box.offsetWidth;
+    box.classList.add("pop");
+  };
+  if(!logoImgId){reveal();return;}
+  const old=$(logoImgId),logoName=wheelLogoTeamName(name);
+  const logo=old.cloneNode(false);
+  logo.removeAttribute("src");logo.removeAttribute("srcset");
+  logo.style.display="block";logo.style.width="90px";logo.style.height="90px";logo.style.objectFit="contain";
+  old.replaceWith(logo);
+  const current=()=>$(logoImgId)===logo&&$(nameId).textContent===name&&box.dataset.pickToken===token;
+  let fallback=false;
+  logo.onload=()=>{if(current())reveal();};
+  logo.onerror=()=>{
+    if(!current())return;
+    if(!fallback){fallback=true;logo.src=teamPlaceholderLogoDataUri(logoName);}
+    else{logo.style.visibility="hidden";reveal();}
+  };
+  logo.src="logo/"+teamLogoSlug(logoName)+".png";
 }
 
 function fitWheelConferenceViewport(){
@@ -5191,7 +5198,7 @@ function drawSpin(){
   if(drawSpinning || !drawPot.length) return;
   drawSpinning = true;
   $("drawSpinBtn").disabled = true;
-  $("drawWheelPick").style.display = "none";
+  $("drawWheelPick").dataset.pickToken=String(Number($("drawWheelPick").dataset.pickToken||0)+1); $("drawWheelPick").style.display = "none";
 
   // Bring the wheel's display in sync with reality right as this spin
   // begins — this is the point where a previous pick's segment (kept visible
