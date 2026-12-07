@@ -3666,6 +3666,7 @@ table.standings.compact.history-table tbody td:nth-child(2){text-align:left!impo
 .ecl-pre-note{font-size:13px;color:#596579;margin:12px 0 20px;line-height:1.5}
 @media(max-width:650px){.ecl-pre-qualified,.ecl-pre-pots{grid-template-columns:minmax(0,1fr)}.ecl-pre-hero{padding:20px 16px}.ecl-pre-hero h2{font-size:30px}.ecl-pre-team{padding:9px}.ecl-pre-order{font-size:20px}.ecl-pre-panel{padding:14px}}
 
+.all-roddy-table td,.all-roddy-table th{text-align:center;white-space:nowrap}.all-roddy-table td:nth-child(2),.all-roddy-table th:nth-child(2){text-align:left}.all-roddy-table .table-team-logo{object-fit:contain;max-width:26px;max-height:26px}.all-roddy-table{min-width:650px}
 </style>
 
 <style>
@@ -9620,6 +9621,28 @@ function findLosingStreaks(matchLogRows, latestRoundByComp){
 // (#statsContainer) that each tab's loader takes over entirely.
 let statsActiveTab = "ownership"; // default statistics view
 
+let allRoddySelected=new Set(['22/23','23/24','24/25','25/26','26/27']),allRoddyMode='total';
+async function loadAllTimeRoddyTab(){
+ const mount=document.getElementById('statsContainer');mount.className='';mount.textContent='Loading historical Roddy points…';
+ const years=['22/23','23/24','24/25','25/26','26/27'], expected=[36,44,60,64,66];
+ const esc=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+ const key=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const read=async url=>{const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);return Papa.parse(await res.text(),{skipEmptyLines:false}).data;};
+ try{
+ const sources=await Promise.all([read(clubInfoCsvUrlFor()+'&range=A7:E250&headers=0'),...years.slice(0,4).map(y=>read(historyCsvUrlFor(HISTORY_SEASONS.find(s=>s.label===y).gid)+'&range=BD4:BG80&headers=0')),read(csvUrlFor(DIVISIONS.find(d=>d.id==='roddy'))+'&range=F7:W80&headers=0')]);
+ if(statsActiveTab!=='allroddy')return;
+ const aliases=new Map(),names=new Map(),add=(n,id)=>{const k=key(n);if(!k)return;if(!aliases.has(k))aliases.set(k,new Set());aliases.get(k).add(id);};
+ for(const [id,n,p,y,a] of sources[0]){if(!/^\d+$/.test(String(id))||!n)continue;names.set(id,n);add(n,id);add(a,id);String(a||'').split(/[,;/]|(?:\s->\s)/).forEach(v=>add(v,id));}
+ if(!names.size)throw Error('Club identity register unavailable');
+ for(const [old,n] of [['B.C ZEBRAS','BC UNITED ZEBRAS'],['NIXNIXNIXNIXNIXNIX','ALASKAN BULL WORMS'],['NUKEFORREST','NUKEFORREST NUKES'],['TPO RANKINGS FC','JAKE FC']]){const ids=aliases.get(key(n));if(ids?.size===1)add(old,[...ids][0]);}
+ const teams=new Map(),counts=[],unknown=[],duplicates=[];
+ for(let i=0;i<5;i++){let count=0;for(const row of sources[i+1]){const [rank,n,p]=i===4?[row[0],row[2],row[17]]:[row[0],row[1],row[3]];if(!/^\d+$/.test(String(rank))||!n||!/^\d[\d,]*$/.test(String(p)))continue;count++;const ids=aliases.get(key(n));const id=ids?.size===1?[...ids][0]:'unresolved:'+key(n);if(ids?.size!==1)unknown.push({year:years[i],name:n});if(!teams.has(id))teams.set(id,{name:names.get(id)||n,points:Array(5).fill(null)});const t=teams.get(id);if(t.points[i]!==null){duplicates.push(n+' '+years[i]);continue;}t.points[i]=Number(String(p).replace(/,/g,''));}counts.push(count);}
+ const draw=()=>{if(statsActiveTab!=='allroddy')return;const selected=years.map((y,i)=>allRoddySelected.has(y)?i:-1).filter(i=>i>=0);const list=[...teams.values()].map(t=>{const values=selected.map(i=>t.points[i]).filter(p=>p!==null);const total=values.reduce((a,b)=>a+b,0);return {...t,total,played:values.length,avg:values.length?total/values.length:0};}).filter(t=>t.played).sort((a,b)=>b[allRoddyMode]-a[allRoddyMode]||a.name.localeCompare(b.name));const fmt=n=>n.toLocaleString('en-AU');const notes=selected.filter(i=>counts[i]!==expected[i]).map(i=>years[i]+': '+counts[i]+' of '+expected[i]+' entries available');const unresolved=unknown.filter(u=>allRoddySelected.has(u.year));if(unresolved.length)notes.push('Unverified historical names (kept separate): '+unresolved.map(u=>u.name).join(', '));if(duplicates.length)notes.push('Duplicate club-season entries require review: '+duplicates.join(', '));
+ mount.innerHTML='<div class="club-alt-controls" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">'+years.map(y=>'<label><input type="checkbox" data-roddy-year="'+y+'" '+(allRoddySelected.has(y)?'checked':'')+'> '+y+'</label>').join('')+'<label>Rank by <select id="allRoddyMode"><option value="total">Total points</option><option value="avg">Season average</option></select></label></div><p style="font-size:13px">Average = selected points divided by seasons participated in. 26/27 is in progress; season lengths and scoring systems may differ.</p>'+(notes.length?'<p class="state-msg">'+esc(notes.join(' • '))+'</p>':'')+(selected.length?'<div class="table-wrap"><table class="standings compact all-roddy-table"><thead><tr><th>Pos</th><th>Team</th>'+selected.map(i=>'<th>'+years[i]+'</th>').join('')+'<th>Seasons</th><th>Total</th><th>Avg</th></tr></thead><tbody>'+list.map((t,i)=>'<tr><td>'+(i+1)+'</td><td class="roddy-team"><img class="table-team-logo" src="logo/'+esc(teamLogoSlug(t.name))+'.png" alt="" onerror="this.style.display=\'none\'">'+esc(t.name)+'</td>'+selected.map(j=>'<td>'+(t.points[j]===null?'—':fmt(t.points[j]))+'</td>').join('')+'<td>'+t.played+'</td><td class="'+(allRoddyMode==='total'?'pts':'')+'">'+fmt(t.total)+'</td><td class="'+(allRoddyMode==='avg'?'pts':'')+'">'+t.avg.toLocaleString('en-AU',{minimumFractionDigits:1,maximumFractionDigits:1})+'</td></tr>').join('')+'</tbody></table></div>':'<p>Select at least one season.</p>');
+ mount.querySelectorAll('[data-roddy-year]').forEach(el=>el.onchange=()=>{if(el.checked)allRoddySelected.add(el.dataset.roddyYear);else allRoddySelected.delete(el.dataset.roddyYear);draw();});const mode=mount.querySelector('#allRoddyMode');mode.value=allRoddyMode;mode.onchange=()=>{allRoddyMode=mode.value;draw();};
+ };draw();
+ }catch(e){if(statsActiveTab==='allroddy')mount.textContent='Unable to load All-Time Roddy: '+e.message;}
+}
 async function loadDivisionStatisticsTab(){
  const mount=document.getElementById('statsContainer');
  mount.className='';
@@ -9757,6 +9780,7 @@ function renderStatsPage(){
   toggleEl.innerHTML = `
     <button class="round-tab${statsActiveTab==='ownership'?' active':''}" data-tab="ownership">Player Ownership</button>
     <button class="round-tab${statsActiveTab==='streaks'?' active':''}" data-tab="streaks">Streaks</button>
+    <button class="round-tab${statsActiveTab==='allroddy'?' active':''}" data-tab="allroddy">All-Time Roddy</button>
     <button class="round-tab${statsActiveTab==='divisionstats'?' active':''}" data-tab="divisionstats">Division Statistics</button>
     <button class="round-tab${statsActiveTab==='alternative'?' active':''}" data-tab="alternative">Alternative Fixtures</button>
     <button class="round-tab${statsActiveTab==='matchlog'?' active':''}" data-tab="matchlog">Match Log</button>
@@ -9769,6 +9793,7 @@ function renderStatsPage(){
     });
   });
 
+  if(statsActiveTab === "allroddy"){document.getElementById("statsHeading").textContent="All-Time Roddy";document.getElementById("statsSubheading").textContent="Historical Roddy points by season";loadAllTimeRoddyTab();return;}
   if(statsActiveTab === "divisionstats"){
     document.getElementById("statsHeading").textContent="Division Statistics";
     document.getElementById("statsSubheading").textContent="";
