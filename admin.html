@@ -1028,6 +1028,8 @@
 #wheelFullscreenRight:has(.wheel-ecl-grid) .wheel-ecl-position{font-size:clamp(12px,1.8vh,17px);flex-basis:30px}
 #wheelFullscreenRight:has(.wheel-ecl-grid) .wheel-ecl-empty{font-size:clamp(12px,1.7vh,17px)}
 
+
+.ecl-overview,.ecl-final-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%;font-family:"Barlow Condensed",sans-serif}.ecl-overview .wheel-ecl-group,.ecl-final-grid .wheel-ecl-group{padding:12px;color:white}.ecl-overview-row{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:6px;padding:12px 0;border-top:1px solid #354259;font-size:clamp(14px,1.6vw,25px)}.ecl-overview.with-odds .ecl-overview-row{grid-template-columns:minmax(0,1fr) 65px 50px}.ecl-overview-head{font-size:13px;text-align:center;color:#ffdd00}.ecl-overview-head span:first-child{text-align:left}.ecl-overview-row strong{text-align:center;color:#ffdd00}.ecl-overview-team{display:flex;align-items:center;gap:7px;min-width:0;font-weight:800}.ecl-overview-team .wheel-social-logo{flex:0 0 36px;height:36px}.ecl-overview-team img{width:100%;height:100%;object-fit:contain}.ecl-final-md h4{text-align:center;color:#ffdd00;margin:12px 0 5px;font-size:clamp(14px,1.5vw,22px)}.ecl-final-grid .ecl-fixture-side{font-size:clamp(11px,1.25vw,19px)}.ecl-final-grid .ecl-fixture-side .wheel-social-logo{flex-basis:clamp(18px,2.3vw,32px);height:clamp(18px,2.3vw,32px)}.ecl-final-grid .ecl-fixture-row{gap:4px;padding:8px 0;grid-template-columns:minmax(0,1fr) 12px minmax(0,1fr)}
 </style>
 <style>
 /* Centre completed ECL groups only; keep the live wheel side panel unchanged. */
@@ -1824,8 +1826,8 @@
       <h1 id="wheelFullscreenResultsTitle" class="wheel-fullscreen-title" style="display:none;"></h1>
       <div class="wheel-fullscreen-results-grid" id="wheelFullscreenResultsGrid"></div>
     </div>
-    <div style="text-align:center;margin-top:24px;display:flex;gap:12px;justify-content:center;">
-      <button type="button" class="btn btn-ghost" id="wheelBackToWheelBtn">← Back to Wheel</button>
+    <div id="wheelFullscreenResultsActions" style="text-align:center;margin-top:24px;display:flex;gap:12px;justify-content:center;">
+      <button type="button" class="btn btn-ghost" id="wheelBackToWheelBtn">← Back to Wheel</button><button type="button" class="btn btn-primary" id="wheelEclResultsNext" style="display:none">Draw Fixtures</button>
       <button type="button" class="btn btn-primary" id="wheelExportImageBtn">⬇ Export as Image</button>
     </div>
   </div>
@@ -3396,11 +3398,19 @@ function wheelEclNextSlot(){
  }
  return null;
 }
+let eclLiveOdds=new Map(),eclOddsStatus="";
+async function loadEclLiveOdds(){
+ eclOddsStatus="Loading odds…";
+ try{const res=await fetch(wheelCsvUrl(WHEEL_MAIN_SHEET_ID,2055432424)+"&range=C1:E100&headers=0");if(!res.ok)throw Error("HTTP "+res.status);const rows=Papa.parse(await res.text()).data;const next=new Map();for(const row of rows){if(row[0]&&row[0]!=="TEAM"&&Number(row[1])>0&&Number(row[2])>0)next.set(wheelBilbbetKey(row[0]),[Number(row[1]).toFixed(2),Number(row[2]).toFixed(2)]);}if(!next.size)throw Error("No odds");eclLiveOdds=next;eclOddsStatus=next.size<12?"Some odds unavailable":"";}catch(e){eclLiveOdds=new Map();eclOddsStatus="Live odds unavailable";}
+ if(wheelFullscreenResultsActive&&wheelEclMode()&&!eclFixtureStage){$("wheelFullscreenResultsGrid").innerHTML=renderEclGroupOverview();wheelFitLogoImages($("wheelFullscreenResultsGrid"));requestAnimationFrame(fitWheelResultsAllFixtures);}
+}
+function renderEclGroupOverview(){const odds=$("wheelShowOdds").checked;return `<div class="ecl-overview ${odds?"with-odds":""}">${["A","B","C"].map(g=>`<section class="wheel-ecl-group"><h3>GROUP ${g}</h3>${odds?`<div class="ecl-overview-row ecl-overview-head"><span>TEAM</span><span>WIN GROUP</span><span>TOP 2</span></div>`:""}${wheelEclGroups[g].map(t=>{const o=eclLiveOdds.get(wheelBilbbetKey(t))||["—","—"];return `<div class="ecl-overview-row"><span class="ecl-overview-team">${t?wheelFixtureLogo(t):""}<span>${escapeHtml(t||"Awaiting draw")}</span></span>${odds?`<strong>${o[0]}</strong><strong>${o[1]}</strong>`:""}</div>`}).join("")}</section>`).join("")}</div>${odds&&eclOddsStatus?`<p style="text-align:center">${escapeHtml(eclOddsStatus)}</p>`:""}`;}
 function renderWheelEclGroups(){return `<div class="wheel-ecl-grid">${["A","B","C"].map(group=>`<section class="wheel-ecl-group"><h3>GROUP ${group}</h3>${wheelEclGroups[group].map((team,i)=>`<div class="wheel-ecl-slot"><span class="wheel-ecl-position">${group}${i+1}</span>${team?`<img src="logo/${teamLogoSlug(wheelLogoTeamName(team))}.png" alt="" onerror="${teamLogoOnErrorAttr(wheelLogoTeamName(team))}"><span class="wheel-ecl-team">${escapeHtml(team)}</span>`:`<span class="wheel-ecl-empty">Awaiting draw…</span>`}</div>`).join("")}</section>`).join("")}</div>`}
 let eclFixtureStage=false,eclFixtureGroup=0,eclFixturePicks=[[],[],[]];
 const eclFixtureRounds=[{gw:8,pairs:[[0,1],[2,3]]},{gw:10,pairs:[[0,2],[3,1]]},{gw:13,pairs:[[0,3],[1,2]]}];
 function renderEclFixtureCards(all=false){
  const side=(name,away)=>name?'<span class="ecl-fixture-side '+(away?'away':'')+'">'+(away?wheelFixtureLogo(name):'')+'<span>'+escapeHtml(name)+'</span>'+(away?'':wheelFixtureLogo(name))+'</span>':'<span class="ecl-fixture-side ecl-fixture-tbd">Awaiting draw</span>';
+ if(all)return '<div class="ecl-final-grid">'+[0,1,2].map(g=>'<section class="wheel-ecl-group"><h3>GROUP '+'ABC'[g]+'</h3>'+eclFixtureRounds.map((md,i)=>'<div class="ecl-final-md"><h4>MATCHDAY '+(i+1)+' - GW'+md.gw+'</h4>'+md.pairs.map(([a,b])=>'<div class="ecl-fixture-row">'+side(eclFixturePicks[g][a],false)+'<b>V</b>'+side(eclFixturePicks[g][b],true)+'</div>').join('')+'</div>').join('')+'</section>').join('')+'</div>';
  return '<div class="wheel-ecl-grid ecl-fixture-grid">'+eclFixtureRounds.map((md,i)=>'<section class="wheel-ecl-group"><h3>MATCHDAY '+(i+1)+' - GW'+md.gw+'</h3>'+(all?[0,1,2]:[eclFixtureGroup]).map(g=>(all?'<div class="ecl-fixture-group-label">GROUP '+'ABC'[g]+'</div>':'')+md.pairs.map(([a,b])=>'<div class="ecl-fixture-row">'+side(eclFixturePicks[g][a],false)+'<b>V</b>'+side(eclFixturePicks[g][b],true)+'</div>').join('')).join('')+'</section>').join('')+'</div>';
 }
 function startEclFixtureGroup(g){
@@ -3420,7 +3430,7 @@ function advanceEclFixtures(){
 function updateWheelEclSwitchButton(){
  const btn=$("wheelEclSwitchPotBtn");if(!btn)return;
  const next=$("wheelEclFixturesBtn");
- if(next){const ready=wheelEclMode()&&wheelEclPickNumber===12&&!drawSpinning&&(!eclFixtureStage||(eclFixtureGroup<2&&eclFixturePicks[eclFixtureGroup].length===4));next.style.display=ready?"inline-block":"none";next.textContent=eclFixtureStage?"Next Group — "+"ABC"[eclFixtureGroup+1]:"Draw Fixtures";}
+ if(next){const ready=wheelEclMode()&&wheelEclPickNumber===12&&!drawSpinning&&eclFixtureStage&&eclFixtureGroup<2&&eclFixturePicks[eclFixtureGroup].length===4;next.style.display=ready?"inline-block":"none";next.textContent=eclFixtureStage?"Next Group — "+"ABC"[eclFixtureGroup+1]:"Draw Fixtures";}
  btn.style.display=wheelEclMode()&&wheelEclAwaitingSwitch?"inline-block":"none";
  $("drawSpinBtn").style.display=wheelEclAwaitingSwitch?"none":"inline-block";
 }
@@ -3561,6 +3571,7 @@ function updateWheelCompleteDrawButtonVisibility(){
   const btn = $("wheelCompleteDrawBtn");
   if(!btn) return;
   const show = isWheelDrawComplete() && wheelFullscreenActive && !wheelPlainMode && !wheelConferenceMode();
+  btn.textContent=wheelEclMode()?(eclFixtureStage?"Complete Fixture Draw":"Complete Group Draw"):"✓ Complete Draw";
   const wasShown = btn.style.display !== "none";
   btn.style.display = show ? "inline-block" : "none";
   if(show !== wasShown && wheelFullscreenActive && !wheelFullscreenResultsActive){
@@ -3681,13 +3692,15 @@ function showWheelResultsView(){
 
   const grid=$("wheelFullscreenResultsGrid");
   const cols=drawFixtures.length>=12?3:drawFixtures.length>=4?2:1;
-  grid.innerHTML=wheelEclMode()?(eclFixtureStage?renderEclFixtureCards(true):renderWheelEclGroups()):wheelFixtureColumns(drawFixtures,cols);
+  grid.innerHTML=wheelEclMode()?(eclFixtureStage?renderEclFixtureCards(true):renderEclGroupOverview()):wheelFixtureColumns(drawFixtures,cols);
   grid.querySelectorAll('img').forEach(img=>{
     img.addEventListener('load',()=>wheelFitLogoImages(grid),{once:true});
   });
   wheelFitLogoImages(grid);
 
   $("wheelFullscreenResultsView").style.display = "flex";
+  const next=$("wheelEclResultsNext");next.style.display=wheelEclMode()?"inline-block":"none";next.textContent=eclFixtureStage?"Finish Draw":"Draw Fixtures";
+  if(wheelEclMode()&&!eclFixtureStage&&$("wheelShowOdds").checked)loadEclLiveOdds();
   requestAnimationFrame(fitWheelResultsAllFixtures);
 }
 
@@ -3728,7 +3741,7 @@ async function exportWheelResultsImage(){
   stage.className="wheel-social-export";
   stage.style.cssText="position:fixed;left:-20000px;top:0;width:1600px;box-sizing:border-box;padding:28px;background:#10151f;color:#fff;z-index:-1";
   const title=wheelEclMode()&&eclFixtureStage?"ECL FIXTURE DRAW":$("wheelTitleInput").value.trim()||"FIXTURE DRAW";
-  stage.innerHTML='<div class="wheel-social-heading"><div>ELIZA CUP 2026/27</div><h1>'+escapeHtml(title)+'</h1><div>'+(wheelEclMode()?(eclFixtureStage?'18 FIXTURES':'3 GROUPS'):drawFixtures.length+' FIXTURES')+'</div></div>'+(wheelEclMode()?(eclFixtureStage?renderEclFixtureCards(true):renderWheelEclGroups()):wheelFixtureColumns(drawFixtures));
+  stage.innerHTML='<div class="wheel-social-heading"><div>ELIZA CUP 2026/27</div><h1>'+escapeHtml(title)+'</h1><div>'+(wheelEclMode()?(eclFixtureStage?'18 FIXTURES':'3 GROUPS'):drawFixtures.length+' FIXTURES')+'</div></div>'+(wheelEclMode()?(eclFixtureStage?renderEclFixtureCards(true):renderEclGroupOverview()):wheelFixtureColumns(drawFixtures));
   document.body.appendChild(stage);
   try{
     await Promise.all([...stage.querySelectorAll("img")].map(img=>new Promise(resolve=>{
@@ -3776,7 +3789,7 @@ function updateWheelDrawType(){
   $("wheelEclPots").style.display=isEcl?"block":"none";
   $("wheelOddsOption").style.display=isConference?"none":"";
   $("wheelPreviousCupOption").style.display=(!isConference&&!isEcl)?"":"none";
-  $("wheelOddsHint").textContent=isEcl?"ECL odds feed not linked yet; odds remain hidden until configured.":"FA Cup odds from existing feed. Turn off to hide odds.";
+  $("wheelOddsHint").textContent=isEcl?"ECL group winner and top 2 odds from BILBBET ECL LIVE ODDS.":"FA Cup odds from existing feed. Turn off to hide odds.";
   $("wheelMainTeamListCard").style.display=isEcl?"none":"";
   $("wheelConferenceHint").style.display=isConference?"block":"none";
   $("wheelConferencePreassigned").style.display=isConference?"block":"none";
@@ -5342,6 +5355,7 @@ $("wheelPlainMode").addEventListener("change", (e) => {
 });
 $("wheelCompleteDrawBtn").addEventListener("click", showWheelResultsView);
 $("wheelBackToWheelBtn").addEventListener("click", hideWheelResultsView);
+$("wheelEclResultsNext").addEventListener("click",()=>{if(eclFixtureStage){if(document.fullscreenElement)document.exitFullscreen();else exitWheelFullscreen();}else advanceEclFixtures();});
 $("wheelExportImageBtn").addEventListener("click", exportWheelResultsImage);
 $("wheelExitFullscreenBtn").addEventListener("click", () => {
   if(document.fullscreenElement) document.exitFullscreen();
