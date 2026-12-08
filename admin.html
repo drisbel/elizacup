@@ -1564,7 +1564,7 @@
       </div>
 
     </div>
-    <div class="card" id="wheelPendingReplayCard"><h2>Pending Replays (optional)</h2><label for="wheelPendingReplays">One replay per line — Team A | Team B</label><textarea id="wheelPendingReplays" rows="3" placeholder="KALLO FC | SAUCE FC"></textarea><div class="hint">Do not include either replay participant in the main team list. Each replay occupies one wheel slot.</div></div><div class="card" id="wheelSharedControlsCard">
+    <div class="card" id="wheelPendingReplayCard"><h2>Pending Replays (optional)</h2><label for="wheelPendingReplays">One team per line — every two teams form a replay</label><textarea id="wheelPendingReplays" rows="5" placeholder="KALLO FC&#10;SAUCE FC&#10;&#10;TEAM C&#10;TEAM D"></textarea><div class="hint">Teams are paired in order (lines 1–2, 3–4, etc., ignoring blank lines). Do not include replay participants in the main team list. Each replay occupies one wheel slot.</div></div><div class="card" id="wheelSharedControlsCard">
       <!-- Shared wheel controls: visible for FA Cup, ECL and conferences -->
       <div class="field" id="wheelOddsOption" style="margin:12px 0"><label style="display:flex;align-items:center;gap:9px;font-weight:600"><input type="checkbox" id="wheelShowOdds" style="width:auto" checked>Display odds on draw</label><div class="hint" id="wheelOddsHint">FA Cup odds from existing feed.</div></div>
       <div class="field" id="wheelPreviousCupOption" style="margin:12px 0"><label style="display:flex;align-items:center;gap:9px;font-weight:600"><input type="checkbox" id="wheelShowPreviousCup" style="width:auto" checked>Display previous FA Cup rounds</label></div>
@@ -3471,9 +3471,10 @@ function drawStart(){
     const lines=$("wheelPendingReplays").value.split("\n").map(x=>x.trim()).filter(Boolean);
     const key=n=>wheelTeamIdentity(n).name.toUpperCase().replace(/[^A-Z0-9]/g,"");
     const seen=new Set(teams.map(key)), pending=new Map();
-    for(const line of lines){
-      const pair=line.split("|").map(x=>x.trim());
-      if(pair.length!==2||pair.some(n=>!key(n))){alert("Enter each replay as Team A | Team B.");return;}
+    if(lines.length%2){alert("Enter two teams per replay, one team per line. A replay participant is missing.");return;}
+    for(let i=0;i<lines.length;i+=2){
+      const pair=lines.slice(i,i+2);
+      if(pair.some(n=>!key(n))){alert("Enter a valid team name on each line.");return;}
       if(pair.some(n=>seen.has(key(n)))||key(pair[0])===key(pair[1])){alert("Replay participants must be unique and excluded from the main team list.");return;}
       pair.forEach(n=>seen.add(key(n)));
       const label="REPLAY WINNER "+(pending.size+1);
