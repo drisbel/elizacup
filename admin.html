@@ -3554,7 +3554,7 @@ function drawStart(){
   if(wheelColorMode === "per-team") renderWheelPerTeamList();
   drawRenderWheel();
   if(!conferenceMode && !wheelSideLeagueMode) loadWheelBilbbet();
-  if(!conferenceMode) loadWheelMatchupData(); // pre-warm so the first spin's matchup info appears instantly
+  if(!conferenceMode) loadWheelMatchupData().then(()=>{const shown=$("drawWheelPickName")?.textContent;if(shown)wheelRenderPickStats(shown);}); // pre-warm so the first spin's matchup info appears instantly
   enterWheelFullscreen();
 }
 
@@ -3949,10 +3949,9 @@ function wheelRenderPickStats(name){
  const info=wheelBilbbetInfo(name),cup=wheelBilbbetCup(name);
  // Always show current season and cup history, even if the odds feed has no row.
  const key=wheelBilbbetKey(name);
- const div=getTeamDivision(name);
- const current=div&&(wheelStandingsCache[div]?.[key]||Object.entries(wheelStandingsCache[div]||{}).find(([n])=>wheelBilbbetKey(n)===key)?.[1]);
- const divisionText=current&&current.pos?((div==='D1'?'ELIZA':div)+' - '+wheelOrdinal(current.pos)):'—';
- const roddy=wheelCurrentRoddy.get(key)||(wheelRoddyEntries.find(e=>wheelBilbbetKey(e.team)===key)?.roddyPos?wheelRoddyEntries.find(e=>wheelBilbbetKey(e.team)===key).roddyPos+' / 66':'—');
+ const {division:div,standing:current,rank}=wheelStatsLookup(name);
+ const divisionText=div?((div==='D1'?'ELIZA':div)+(current?.pos?' - '+wheelOrdinal(current.pos):'')):'—';
+ const roddy=rank?rank+' / 66':'—';
  const parts=[["Division",divisionText],["Roddy",roddy]];
  const season='<div class="wheel-bilbbet-season">26/27 SEASON</div><div class="wheel-bilbbet-season-row">'+parts.map(([k,v])=>'<div class="wheel-bilbbet-stat"><small>'+escapeHtml(k)+'</small><strong>'+escapeHtml(String(v))+'</strong></div>').join("")+"</div>";
  const matches=wheelPreviousCupMatches.get(key)||[];
@@ -4275,9 +4274,9 @@ async function loadWheelRoddyData(){
           const ranks = new Map();
           for(const row of roddyRows){
             const pos=wheelCell(row,5), name=wheelCell(row,7);
-            if(/^\d+$/.test(pos) && name) ranks.set(name.toUpperCase(),pos);
+            if(/^\d+$/.test(pos) && name) ranks.set(wheelStatsKey(name),pos);
           }
-          entries.forEach(e=>{e.roddyPos=ranks.get(e.team.toUpperCase())||null;});
+          entries.forEach(e=>{e.roddyPos=ranks.get(wheelStatsKey(e.team))||null;});
         }
       }catch(err){console.warn('Optional Roddy ranks unavailable:',err);}
       wheelRoddyEntries = entries;
@@ -4320,8 +4319,10 @@ async function loadWheelStandings(divShort){
       standings.forEach(t=>{
         index[wheelTeamIdentity(t.team).name.toUpperCase()]={pos:t.pos,pts:t.pts,w:t.w,d:t.d,l:t.l};
       });
+      if(!standings.length)throw Error("Empty standings");
       wheelStandingsCache[divShort] = index;
     }catch(err){
+      delete wheelStandingsLoading[divShort];
       console.error(`Failed to load ${divShort} standings for wheel matchup info:`, err);
     }
   })();
@@ -4357,19 +4358,11 @@ async function loadWheelMatchupData(){
 // team isn't found in the Roddy leaderboard / isn't in one of the 5 tracked
 // divisions.
 async function getWheelTeamMatchInfo(team){
-  await loadWheelRoddyData();
-  const identity=wheelTeamIdentity(team);
-  const upper=wheelTeamIdentity(resolveElizaTeamName(identity.name)).name.toUpperCase();
-  const roddyEntry=wheelRoddyEntries.find(e=>e.team.toUpperCase()===upper);
-  const division=identity.division||roddyEntry?.divisionShort;
-  if(!division||!WHEEL_DIVISION_TABS[division])return null;
-  await loadWheelStandings(division);
-  const standingsRow=(wheelStandingsCache[division]||{})[wheelTeamIdentity(identity.name).name.toUpperCase()] || (wheelStandingsCache[division]||{})[upper];
-  const base={divisionShort:division,divisionColor:WHEEL_DIVISION_TABS[division].color,roddyPos:roddyEntry?.roddyPos||null};
-  if(!standingsRow) return { ...base, divisionPos: null, pts: null, w: null, d: null, l: null };
-  return { ...base, divisionPos: standingsRow.pos, pts: standingsRow.pts, w: standingsRow.w, d: standingsRow.d, l: standingsRow.l };
+ await Promise.all([loadWheelRoddyData(),...Object.keys(WHEEL_DIVISION_TABS).map(loadWheelStandings)]);
+ const {division,standing,rank}=wheelStatsLookup(team);
+ if(!division&&!rank)return null;
+ return {divisionShort:division,divisionColor:WHEEL_DIVISION_TABS[division]?.color,roddyPos:rank,divisionPos:standing?.pos||null,pts:standing?.pts,w:standing?.w,d:standing?.d,l:standing?.l};
 }
-
 // Looks up teamA's row in the Team vs Team stats sheet for the given
 // opponent — the exact same lookup Team Profile's Head-to-Head vs Opponent
 // section does. Returns { p, w, l, d, lastMatch } or null if no record row
@@ -4607,14 +4600,17 @@ function wheelTeamIdentity(team){
   const suffix=raw.match(/\s*\((D1|2A|2B|3A|3B)\)\s*$/i);
   return {name:raw.replace(/\s*\((?:D1|2A|2B|3A|3B)\)\s*$/i,'').trim(),division:suffix?suffix[1].toUpperCase():null};
 }
-function getTeamDivision(team){
-  const identity=wheelTeamIdentity(team);
-  if(identity.division)return identity.division;
-  const resolved=wheelTeamIdentity(resolveElizaTeamName(identity.name)).name.toUpperCase();
-  const match=wheelRoddyEntries.find(e=>e.team.toUpperCase()===resolved);
-  return match?match.divisionShort:null;
+function wheelStatsKey(n){return wheelTeamIdentity(n).name.normalize("NFKD").replace(/[^a-zA-Z0-9]/g,"").toUpperCase();}
+function wheelStatsLookup(team){
+ const id=wheelTeamIdentity(team),key=wheelStatsKey(resolveElizaTeamName(id.name));
+ const entry=wheelRoddyEntries.find(e=>wheelStatsKey(e.team)===key);
+ const row=d=>Object.entries(wheelStandingsCache[d]||{}).find(([n])=>wheelStatsKey(n)===key)?.[1];
+ const matches=Object.keys(WHEEL_DIVISION_TABS).filter(d=>row(d));
+ const division=id.division||(matches.length===1?matches[0]:entry?.divisionShort)||null;
+ const rank=Array.from(wheelCurrentRoddy.entries()).find(([n])=>wheelStatsKey(n)===key)?.[1];
+ return {division,standing:division?row(division):null,rank:rank?parseInt(rank,10):entry?.roddyPos||null};
 }
-
+function getTeamDivision(team){return wheelStatsLookup(team).division;}
 // ---------- Wheel: Side League mode ----------
 // Reads Dan's own mapping sheet — Eliza team name in column A, one column
 // per side league from C onward (header row names the league) — so wheel
@@ -5050,7 +5046,7 @@ async function enterWheelFullscreen(){
   setWheelSize(computeFullscreenWheelSize());
 
   if(wheelEclMode()&&!eclFixtureStage&&wheelEclPickNumber===0)showEclDrawIntro();
-  else if(!wheelEclMode()&&!wheelConferenceMode()&&!wheelSideLeagueMode&&!wheelPlainMode&&!faIntroSeen&&drawPot.length&&!drawFixtures.length){await loadWheelRoddyData();if(wheelFullscreenActive)showFaQualified();}
+  else if(!wheelEclMode()&&!wheelConferenceMode()&&!wheelSideLeagueMode&&!wheelPlainMode&&!faIntroSeen&&drawPot.length&&!drawFixtures.length){await Promise.all([loadWheelRoddyData(),...Object.keys(WHEEL_DIVISION_TABS).map(loadWheelStandings)]);if(wheelFullscreenActive)showFaQualified();}
   const overlay = $("wheelFullscreenOverlay");
   if(overlay.requestFullscreen){
     // The true fullscreen transition can itself change the viewport size
