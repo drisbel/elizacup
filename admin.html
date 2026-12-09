@@ -4402,6 +4402,7 @@ function wheelDivisionFullLabel(divShort){
 }
 
 function wheelMatchupTeamBlockHtml(team, info, opponent){
+  if(!info){const {division,standing,rank}=wheelStatsLookup(team);if(division||rank)info={divisionShort:division,divisionColor:WHEEL_DIVISION_TABS[division]?.color,roddyPos:rank,divisionPos:standing?.pos};}
   return `
     <div class="wheel-matchup-team">
       <img src="logo/${teamLogoSlug(wheelLogoTeamName(team))}.png" alt="" onerror="${teamLogoOnErrorAttr(wheelLogoTeamName(team))}">
@@ -4411,7 +4412,7 @@ function wheelMatchupTeamBlockHtml(team, info, opponent){
       <div class="wm-pos-cards">
         ${info.roddyPos ? wheelStatCardHtml("#"+info.roddyPos, "Roddy Pos", { compact: true }) : ""}
         ${wheelStatCardHtml(info.divisionPos ? "#"+info.divisionPos : "—", `${escapeHtml(info.divisionShort)} Pos`, { compact: true })}
-      </div>` : `<div class="wm-division-text">Division not found</div>`}
+      </div>` : `<div class="wm-division-text">Division data unavailable</div>`}
       ${opponent && wheelOddsEnabled() ? `<div class="wheel-bilbbet-h2h-value">${escapeHtml(wheelBilbbetH2H(team,opponent).a||"—")}</div>` : ""}
     </div>`;
 }
@@ -4478,20 +4479,14 @@ async function renderWheelMatchupInfo(teamA, teamB){
   const myToken = ++wheelMatchupRenderToken;
   const box = $("wheelMatchupInfo");
   const pending = !teamB;
-  if(wheelReplay(teamA)||wheelReplay(teamB)){const block=n=>wheelReplay(n)?'<div class="wheel-matchup-team">'+wheelReplayLogos(n)+'<div class="wm-name">'+escapeHtml(wheelReplayLabel(n))+'</div></div>':wheelMatchupTeamBlockHtml(n,null);box.innerHTML='<div class="wheel-matchup-teams">'+block(teamA)+'<div class="wheel-matchup-vs">VS</div>'+(pending?wheelMatchupEmptySlotHtml():block(teamB))+'</div><div class="wheel-matchup-h2h-empty">Awaiting replay result — matchup statistics and odds unavailable.</div>';return;}
-
-  // "Average" isn't a real Eliza Cup team, so there's no standings/H2H data
-  // to fetch for it — show a plain explanatory panel instead of a
-  // "no data found" result that could read as a bug.
-  if(teamA === "Average" || teamB === "Average"){
-    box.innerHTML = `
-      <div class="wheel-matchup-teams">
-        ${wheelMatchupTeamBlockHtml(teamA, null)}
-        <div class="wheel-matchup-vs">VS</div>
-        ${pending ? wheelMatchupEmptySlotHtml() : wheelMatchupTeamBlockHtml(teamB, null)}
-      </div>
-      <div class="wheel-matchup-h2h-title">Head to Head</div>
-      <div id="wheelMatchupH2H"><div class="wheel-matchup-h2h-empty">${pending ? "Waiting for the second team to be drawn…" : "\"Average\" isn't a real team, so there's no head-to-head history to show."}</div></div>`;
+  if(wheelReplay(teamA)||wheelReplay(teamB)||teamA==="Average"||teamB==="Average"){
+    const special=n=>!n||wheelReplay(n)||n==="Average";
+    const replay=wheelReplay(teamA)||wheelReplay(teamB);
+    const block=(n,info)=>wheelReplay(n)?'<div class="wheel-matchup-team">'+wheelReplayLogos(n)+'<div class="wm-name">'+escapeHtml(wheelReplayLabel(n))+'</div></div>':n==="Average"?'<div class="wheel-matchup-team"><div class="wm-name">Average</div></div>':wheelMatchupTeamBlockHtml(n,info);
+    const paint=(a,b)=>{box.innerHTML='<div class="wheel-matchup-teams">'+block(teamA,a)+'<div class="wheel-matchup-vs">VS</div>'+(pending?wheelMatchupEmptySlotHtml():block(teamB,b))+'</div><div class="wheel-matchup-h2h-empty">'+(replay?'Awaiting replay result — matchup statistics and odds unavailable.':pending?'Waiting for the second team to be drawn…':'No head-to-head history for Average.')+'</div>';};
+    paint(null,null);
+    const [a,b]=await Promise.all([special(teamA)?null:getWheelTeamMatchInfo(teamA),special(teamB)?null:getWheelTeamMatchInfo(teamB)]);
+    if(myToken===wheelMatchupRenderToken)paint(a,b);
     return;
   }
 
@@ -4608,7 +4603,7 @@ function wheelStatsLookup(team){
  const entry=wheelRoddyEntries.find(e=>wheelStatsKey(e.team)===key);
  const row=d=>Object.entries(wheelStandingsCache[d]||{}).find(([n])=>wheelStatsKey(n)===key)?.[1];
  const matches=Object.keys(WHEEL_DIVISION_TABS).filter(d=>row(d));
- const division=id.division||(matches.length===1?matches[0]:entry?.divisionShort)||null;
+ const division=(matches.length===1?matches[0]:null)||id.division||entry?.divisionShort||null;
  const rank=Array.from(wheelCurrentRoddy.entries()).find(([n])=>wheelStatsKey(n)===key)?.[1];
  return {division,standing:division?row(division):null,rank:rank?parseInt(rank,10):entry?.roddyPos||null};
 }
