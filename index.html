@@ -5252,8 +5252,15 @@ function liveDisplayPlayerPoints(p,squad,historical=false){
  // Archived matchups without the new match-status data retain their recorded points.
  if(!historical && (squad?!liveSquadHasCurrentScores(squad):!liveScoresAvailable()))return '—';
  const status=liveMatchStatusInfo(liveStatusPlayer(p,squad,historical));
- if(status.kind==='pending'&&!(historical&&String(p?.points??'').trim()!==''))return '—';
- if(status.kind==='unknown' && !historical)return '—';
+ // A double-round feed may show the next kickoff after points have already accrued.
+ const round=liveRoundNumber(squad?.gameweek??liveCurrentRound);
+ const club=liveALeagueLogo(p.club)||liveKey(p.club);
+ const fixtures=LIVE_FIXTURE_MATCH_ORDER[String(round)]||[];
+ const doubleRound=fixtures.filter(f=>f.some(t=>(liveALeagueLogo(t)||liveKey(t))===club)).length>1;
+ const rawPoints=String(p?.points??'').trim();
+ const accrued=doubleRound&&rawPoints!==''&&Number.isFinite(Number(rawPoints.replace(/,/g,'')))&&Number(rawPoints.replace(/,/g,''))!==0;
+ if(status.kind==='pending'&&!accrued&&!(historical&&rawPoints!==''))return '—';
+ if(status.kind==='unknown' && !historical&&!accrued)return '—';
  if(status.kind==='dnp')return 'DNP';
  if(liveSubstitutionStatus(p)==='off')return 'DNP';
  const raw=String(p?.points??'').trim();
@@ -5276,7 +5283,7 @@ function liveCaptainHasScored(squad){
  const captain=liveSquadLineup(squad,false).starters.find(p=>liveCaptainKey(p)==='C');
  if(!captain)return false;
  const status=liveMatchStatusInfo(captain).kind;
- return ['live','ft'].includes(status)&&String(captain.points??'').trim()!==''&&Number.isFinite(Number(String(captain.points).replace(/,/g,'')))&&Number(String(captain.points).replace(/,/g,''))>0;
+ return (['live','ft'].includes(status)||/^-?\d+(?:\.\d+)?$/.test(liveDisplayPlayerPoints(captain,squad)))&&String(captain.points??'').trim()!==''&&Number.isFinite(Number(String(captain.points).replace(/,/g,'')))&&Number(String(captain.points).replace(/,/g,''))>0;
 }
 function livePlayerIdentity(p,squad){
  // Once the starting captain has scored, the vice-captain cannot be activated.
@@ -5465,7 +5472,9 @@ function livePlayerStatusMarkup(p,squad,historical=false){
 }
 function livePlayerPointClass(p,squad,historical=false){
  if(!historical && liveRoundNumber(squad?.gameweek)!==liveRoundNumber(liveCurrentRound))return 'live-points-pending';
- return 'live-points-'+liveMatchStatusInfo(liveStatusPlayer(p,squad,historical)).kind;
+ const kind=liveMatchStatusInfo(liveStatusPlayer(p,squad,historical)).kind;
+ if(['pending','unknown'].includes(kind)&&/^-?\d+(?:\.\d+)?$/.test(liveDisplayPlayerPoints(p,squad,historical)))return 'live-points-live';
+ return 'live-points-'+kind;
 }
 function livePlayerHtml(t,other,rightSide=false,title='starters',preRound=false,fixtureGw=liveCurrentRound,historical=false){
  if(!t)return '<div class="live-no-data">Awaiting team export</div>';
