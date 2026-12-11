@@ -126,6 +126,20 @@
     "rules": ""
   },
   {
+    "id": "bblsupercoach",
+    "label": "BBL Supercoach",
+    "status": "active",
+    "code": "",
+    "notes": "",
+    "link": "#sideleagues=bbl",
+    "closeEnabled": false,
+    "closeDate": "",
+    "countdownEnabled": false,
+    "roundInfo": "ROUND 1",
+    "winners": [],
+    "rules": ""
+  },
+  {
     "id": "msbhwfxa",
     "label": "Australia Cup LMS",
     "status": "complete",
