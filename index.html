@@ -15410,6 +15410,7 @@ function parseAleagueLms(rows){
 
   const roundMap = {};
   fixtureBlocks.forEach(block => {
+    if(roundMap[block.roundNum]){roundMap[block.roundNum].fixtures.push(...block.fixtures);return;}
     roundMap[block.roundNum] = {
       name: block.roundName,
       roundNum: block.roundNum,
@@ -15442,7 +15443,8 @@ function parseAleagueLms(rows){
       timestamp: ts,
       round: cell(rows[r]||[], 31), // AF
       participant: cell(rows[r]||[], 32), // AG
-      team: cell(rows[r]||[], 33) // AH
+      team: cell(rows[r]||[], 33), // AH
+      fixtureId: cell(rows[r]||[], 34) // AI
     });
   }
 
@@ -15500,6 +15502,21 @@ function renderAleagueLmsPlayerSummary(data){
     <div class="lms-pick-list aleague-lms-lives" style="margin-bottom:28px;">${rows}</div>`;
 }
 
+function aleagueLmsOpponent(data,round,e){
+ const same=(a,b)=>normalizeLmsText(a)===normalizeLmsText(b)||(!!liveALeagueLogo(a)&&liveALeagueLogo(a)===liveALeagueLogo(b));
+ const matches=(data.datedFixtures||[]).filter(f=>f.roundNum===round.roundNum&&(same(f.home,e.pick)||same(f.away,e.pick)));
+ const opponent=f=>(same(f.home,e.pick)?'v '+f.away+' (H)':'@ '+f.home+' (A)');
+ const logs=(data.submissionLog||[]).filter(l=>aleagueLmsRoundNum(l.round)===round.roundNum&&normalizeLmsText(l.participant)===normalizeLmsText(e.name)&&same(l.team,e.pick));
+ const latest=logs[logs.length-1];
+ const selected=latest&&matches.find(f=>String(f.id)===String(latest.fixtureId));
+ if(selected)return opponent(selected);
+ if(e.opponent&&!/^#|^N\/A$/i.test(e.opponent))return e.opponent;
+ if(matches.length===1)return opponent(matches[0]);
+ if(matches.length>1)return 'Match selection unavailable — '+matches.map(opponent).join(' / ');
+ const fallback=(round.fixtures||[]).filter(f=>same(f.home,e.pick)||same(f.away,e.pick));
+ if(fallback.length===1)return opponent(fallback[0]);
+ return fallback.length>1?'Match selection unavailable — '+fallback.map(opponent).join(' / '):'';
+}
 function renderAleagueLms(data, containerId){
   containerId = containerId || 'sideLeaguesContainer';
   const el = document.getElementById(containerId);
@@ -15563,7 +15580,7 @@ function renderAleagueLms(data, containerId){
       <span class="aleague-lms-hearts-col">${hearts}</span>
       <span class="lms-pick-col">
         <span class="lms-pick${pickClass}">${isEntered && liveALeagueLogo(e.pick) ? `<img class="aleague-lms-club-logo" src="${liveALeagueLogo(e.pick)}" alt="" onerror="this.style.display='none'">` : ''}${pickIcon}${isDnp ? "Did Not Pick" : (e.pick || "—")}</span>
-        ${e.opponent && !isEliminated && !isDnp ? `<span class="lms-opponent">${e.opponent}</span>` : ""}
+        ${isEntered && aleagueLmsOpponent(data,round,e) ? `<span class="lms-opponent">${liveEscape(aleagueLmsOpponent(data,round,e))}</span>` : ""}
       </span>
       <span class="lms-result" style="color:${resultColor};">${resultLabel}</span>
     </div>`;
