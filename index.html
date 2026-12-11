@@ -5255,10 +5255,11 @@ function liveDisplayPlayerPoints(p,squad,historical=false){
  // A double-round feed may show the next kickoff after points have already accrued.
  const round=liveRoundNumber(squad?.gameweek??liveCurrentRound);
  const club=liveALeagueLogo(p.club)||liveKey(p.club);
- const fixtures=LIVE_FIXTURE_MATCH_ORDER[String(round)]||[];
+ const dated=liveDatedFixtures.get(round)||[];
+ const fixtures=dated.length?dated.map(f=>[f.home,f.away]):(LIVE_FIXTURE_MATCH_ORDER[String(round)]||[]);
  const doubleRound=fixtures.filter(f=>f.some(t=>(liveALeagueLogo(t)||liveKey(t))===club)).length>1;
  const rawPoints=String(p?.points??'').trim();
- const accrued=doubleRound&&rawPoints!==''&&Number.isFinite(Number(rawPoints.replace(/,/g,'')))&&Number(rawPoints.replace(/,/g,''))!==0;
+ const accrued=(doubleRound||status.kind==='pending')&&rawPoints!==''&&Number.isFinite(Number(rawPoints.replace(/,/g,'')))&&Number(rawPoints.replace(/,/g,''))!==0;
  if(status.kind==='pending'&&!accrued&&!(historical&&rawPoints!==''))return '—';
  if(status.kind==='unknown' && !historical&&!accrued)return '—';
  if(status.kind==='dnp')return 'DNP';
