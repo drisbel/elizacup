@@ -13871,10 +13871,18 @@ function parseBblSupercoach(rows){
   const at=(r,c)=>cell(rows[r-1+offset]||[],c);
   const clean=v=>/^#|^-$/.test(v)?"":v;
   const teams=[];
-  for(let r=8;r<=13;r++){
-    const team=at(r,3)||at(r,2); if(!team) continue;
-    teams.push({pos:at(r,1),team,name:at(r,4),pts:at(r,6),w:at(r,7),d:at(r,8),l:at(r,9),for:at(r,10),aga:at(r,11),dif:at(r,12),next:clean(at(r,22))==="FINALS"?"":clean(at(r,22)),status:"",form:[]});
+  // GViz may omit leading rows. Identify standings by position and stop
+  // after the first six distinct ranks, before the overall table.
+  const seen=new Set();
+  for(const row of rows){
+    const v=c=>cell(row||[],c);
+    const pos=v(1),team=v(3)||v(2);
+    if(!/^[1-6]$/.test(pos)||!team||seen.has(pos)||!/^\d+$/.test(v(6))) continue;
+    seen.add(pos);
+    teams.push({pos,team,name:v(4),pts:v(6),w:v(7),d:v(8),l:v(9),for:v(10),aga:v(11),dif:v(12),next:clean(v(22))==="FINALS"?"":clean(v(22)),status:"",form:[]});
+    if(seen.size===6) break;
   }
+  teams.sort((a,b)=>Number(a.pos)-Number(b.pos));
   const gameweeks=[],rawDump=[];
   function add(name,start,count,base){
     const fixtures=[];
@@ -13895,7 +13903,7 @@ function parseBblSupercoach(rows){
     for(const gw of gameweeks.slice(0,7)){
       const f=gw.fixtures.find(f=>f.home===t.team||f.away===t.team);
       if(!f) continue;
-      if(!t.next && (!f.homeScore||!f.awayScore)) t.next=f.home===t.team?f.away:f.home;
+      // BBL next opponent is sourced from the ladder only.
       if(!f.homeScore||!f.awayScore) continue;
       const h=Number(f.homeScore.replace(/,/g,"")),a=Number(f.awayScore.replace(/,/g,""));
       if(!Number.isFinite(h)||!Number.isFinite(a)) continue;
