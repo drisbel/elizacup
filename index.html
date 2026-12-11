@@ -13454,7 +13454,7 @@ function sideLeagueCsvUrlFor(league){
   // returned; parseNblSupercoach() already identifies the real data rows itself.
   // Every existing side league keeps its URL unchanged.
   const headerParam = league && (league.isNbl || league.isBbl) ? "&headers=0" : "";
-  const rangeParam = league && league.isUcl ? "&range=G27:AA34" : (league && league.isTippingOverall ? `&range=A${league.tippingStartRow || 40}:ZZ` : "");
+  const rangeParam = league && league.isBbl ? "&range=A1:AL35" : league && league.isUcl ? "&range=G27:AA34" : (league && league.isTippingOverall ? `&range=A${league.tippingStartRow || 40}:ZZ` : "");
   return `https://docs.google.com/spreadsheets/d/${league.sheetId}/gviz/tq?tqx=out:csv&gid=${league.gid}${headerParam}${rangeParam}&cachebust=` + Date.now();
 }
 
@@ -13865,11 +13865,14 @@ function parseFplFixtures(rows, base, labelTest){
 // the older AFL/NRL/EPL fixed-column template. These parsers translate that
 // sheet into the same table/fixture/overall objects the existing renderer uses.
 function parseBblSupercoach(rows){
-  const at=(r,c)=>cell(rows[r-1]||[],c);
+  // Locate the physical B7:W13 ladder header even if GViz shifts leading rows.
+  const headerIndex=rows.findIndex(row=>cell(row||[],1).toUpperCase()==="POS" && cell(row||[],2).toUpperCase()==="TEAM" && cell(row||[],6).toUpperCase()==="PTS");
+  const offset=headerIndex>=0?headerIndex-6:0;
+  const at=(r,c)=>cell(rows[r-1+offset]||[],c);
   const clean=v=>/^#|^-$/.test(v)?"":v;
   const teams=[];
   for(let r=8;r<=13;r++){
-    const team=at(r,3); if(!team) continue;
+    const team=at(r,3)||at(r,2); if(!team) continue;
     teams.push({pos:at(r,1),team,name:at(r,4),pts:at(r,6),w:at(r,7),d:at(r,8),l:at(r,9),for:at(r,10),aga:at(r,11),dif:at(r,12),next:clean(at(r,22))==="FINALS"?"":clean(at(r,22)),status:"",form:[]});
   }
   const gameweeks=[],rawDump=[];
