@@ -14389,6 +14389,39 @@ function fplCupChallongeLinkHtml(){
     : `<div style="font-family:'Barlow',sans-serif;font-size:12px;color:#000;opacity:0.6;margin:4px 0 18px;">FPL Cup powered by Challonge.com</div>`;
 }
 
+
+async function loadFplOverallCupPage(){
+ const el=document.getElementById('fplOverallCupContent');
+ if(!el)return;
+ try{
+  const res=await fetch('https://docs.google.com/spreadsheets/d/19H6Q4C_b6lTK064KkLL4UYLmYSi0mcOpgELrx6PODYk/export?format=csv&gid=2036991204&cachebust='+Date.now());
+  if(!res.ok)throw Error('HTTP '+res.status);
+  const rows=Papa.parse(await res.text(),{skipEmptyLines:false}).data;
+  const h=rows.findIndex(r=>r[0]==='Team'&&r[3]==='Cup Status'), j=rows.findIndex(r=>r[0]==='Team'&&r[2]==='Round');
+  if(h<0)throw Error('Current status headers not found');
+  const current=rows.slice(h+1,j<0?rows.length:j).filter(r=>r[0]&&r[13]&&/^\d+$/.test(r[13])).map(r=>({name:r[0],status:r[3],gw:Number(r[4]),opp:r[5],rank:r[7],own:r[8],against:r[9],result:r[10],id:r[13]}));
+  const history=j<0?[]:rows.slice(j+1).filter(r=>r[0]&&r[9]&&/^\d+$/.test(r[1])).map(r=>({name:r[0],gw:Number(r[1]),opp:r[3],rank:r[5],own:r[6],against:r[7],result:r[8],id:r[9],oppId:r[10]}));
+  await loadSideLeagueTeamMap();
+  if(!el.isConnected)return;
+  const rounds=[...new Set([...history,...current].map(t=>t.gw).filter(Boolean))].sort((a,b)=>a-b);
+  const latest=Number((rows[1]?.[0]||'').match(/GW(\d+)/)?.[1])||rounds.at(-1)||0;
+  let selected=latest,filter='all';
+  const esc=liveEscape, card=(n,l)=>'<div class="sc-stat"><strong>'+n+'</strong><small>'+l+'</small></div>';
+  const excluded=t=>['ELIMINATED','NOT QUALIFIED','AWAITING QUALIFICATION'].includes(t.status);
+  const map=findSideLeagueTeamMap('FPL')||{};
+  const render=()=>{
+   const all=selected===latest?current:current.map(t=>{const m=history.find(q=>q.id===t.id&&q.gw===selected);const out=history.some(q=>q.id===t.id&&q.gw<selected&&q.result==='LOSS');return {...t,...(m||{opp:'',rank:'',own:'',against:'',result:''}),status:out?'ELIMINATED':m?({WIN:'ADVANCED',LOSS:'ELIMINATED',BYE:'BYE',PENDING:'IN PROGRESS'}[m.result]||'PENDING'):'NO MATCH'};});
+   const visible=all.filter(t=>filter==='all'||(filter==='alive'?!excluded(t)&&t.status!=='NO MATCH':filter==='eliminated'?t.status==='ELIMINATED':filter==='derby'?current.some(q=>q.id!==t.id&&q.name.trim().toUpperCase()===(t.opp||'').trim().toUpperCase()):t.status===filter));
+   const cls=t=>t.status==='ADVANCED'||t.status==='BYE'?'won':t.status==='ELIMINATED'||t.status==='NOT QUALIFIED'?'lost':'pending';
+   el.className='';
+   el.innerHTML='<div class="round-tabs">'+[...new Set([...rounds,latest])].filter(Boolean).map(n=>'<button class="round-tab'+(n===selected?' active':'')+'" data-oc-gw="'+n+'">GW'+n+'</button>').join('')+'</div><div class="sc-stats">'+card(all.length,'Eliza entrants')+card(all.filter(t=>!excluded(t)&&t.status!=='NO MATCH').length,'Still in contention')+card(all.filter(t=>t.status==='BYE').length,'Byes')+card(all.filter(t=>t.status==='ELIMINATED').length,'Eliminated')+'</div><div class="section-head"><h2>GW'+selected+' matchups</h2></div><div class="sc-filters"><select id="ocFilter" aria-label="Filter teams"><option value="all">All teams</option><option value="alive">Still in contention</option><option value="IN PROGRESS">In progress</option><option value="BYE">Byes</option><option value="ADVANCED">Advanced</option><option value="eliminated">Eliminated</option><option value="derby">Eliza vs Eliza</option></select></div><div class="table-wrap"><table class="standings compact sc-table"><thead><tr><th>Eliza team</th><th class="sc-div-cell">GW</th><th>Opponent</th><th>Rank</th><th>Score</th><th>Status</th></tr></thead><tbody>'+visible.map(t=>{const logo=map[t.name.trim().toUpperCase()]||t.name;const derby=current.some(q=>q.id!==t.id&&q.name.trim().toUpperCase()===(t.opp||'').trim().toUpperCase());const mark=derby?'<img class="sc-eliza-mark" src="logo/icon-512.png" alt="Eliza team">':'';return '<tr><td><div class="sc-team"><div class="sc-logo"><img src="logo/'+esc(teamLogoSlug(logo))+'.png" alt="" onerror="this.style.display=\'none\'"></div><span class="sc-team-text"><b>'+esc(t.name)+'</b><small class="sc-mobile-opp">'+mark+esc(t.opp||'—')+' · Rank '+esc(t.rank||'—')+'</small></span></div></td><td class="sc-div-cell">'+(t.gw||selected)+'</td><td class="sc-opp">'+mark+esc(t.opp||'—')+'</td><td>'+esc(t.rank||'—')+'</td><td class="sc-score">'+esc(t.own==null||t.own===''?'—':t.own)+' – '+esc(t.against==null||t.against===''?'—':t.against)+'</td><td><span class="sc-result sc-'+cls(t)+'">'+esc(t.status)+'</span></td></tr>';}).join('')+'</tbody></table></div>'+(!visible.length?'<div class="state-msg">No matching teams.</div>':'')+'<div class="state-msg">'+esc(rows[2]?.[0]||'')+' · In-progress scores are provisional.</div>';
+   el.querySelectorAll('[data-oc-gw]').forEach(b=>b.onclick=()=>{selected=Number(b.dataset.ocGw);render();});
+   const f=el.querySelector('#ocFilter');f.value=filter;f.onchange=()=>{filter=f.value;render();};
+  };
+  render();
+ }catch(e){if(el.isConnected){el.className='state-msg error';el.textContent='Unable to load FPL Overall Cup: '+e.message;}}
+}
+
 async function loadFplCupData(){
   if(fplCupData) return fplCupData;
   if(fplCupPromise) return fplCupPromise;
@@ -14524,8 +14557,15 @@ function renderSideLeagueContent(){
       <button class="round-tab${sideLeagueActiveDiv==='championship'?' active':''}" data-div="championship">Championship</button>
       <button class="round-tab${sideLeagueActiveDiv==='roddy'?' active':''}" data-div="roddy">Roddy</button>
       <button class="round-tab${sideLeagueActiveDiv==='cup'?' active':''}" data-div="cup">FPL Cup</button>
+      <button class="round-tab${sideLeagueActiveDiv==='overallcup'?' active':''}" data-div="overallcup">FPL Overall Cup</button>
     </div>`;
 
+  if(sideLeagueActiveDiv === "overallcup"){
+    el.innerHTML = `${winnersHtml}${toggleHtml}<div class="section-head"><h2>FPL Overall Cup</h2></div><div id="fplOverallCupContent" class="state-msg">Loading cup…</div>`;
+    el.querySelectorAll('#sideLeagueDivToggle .round-tab').forEach(btn=>btn.onclick=()=>{if(sideLeagueActiveDiv!==btn.dataset.div){sideLeagueActiveDiv=btn.dataset.div;renderSideLeagueContent();}});
+    loadFplOverallCupPage();
+    return;
+  }
   if(sideLeagueActiveDiv === "roddy"){
     el.innerHTML = `${winnersHtml}${toggleHtml}
       <div class="section-head" style="margin-top:20px;"><h2 style="font-size:18px;">${label}</h2></div>
@@ -16855,7 +16895,7 @@ async function loadSideLeague(leagueKey){
     const champFx = parseFplFixtures(rows, 40);   // AO
 
     sideLeagueData = { singleTable: false, premier, champ, premierFx, champFx, liveScores };
-    const validFplSubTabs = new Set(["premier","championship","roddy","cup"]);
+    const validFplSubTabs = new Set(["premier","championship","roddy","cup","overallcup"]);
     sideLeagueActiveDiv = (pendingSideLeagueSubTab && validFplSubTabs.has(pendingSideLeagueSubTab)) ? pendingSideLeagueSubTab : "premier";
     pendingSideLeagueSubTab = null;
     sideLeagueActiveRound = {};
