@@ -14399,8 +14399,8 @@ async function loadFplOverallCupPage(){
   const rows=Papa.parse(await res.text(),{skipEmptyLines:false}).data;
   const h=rows.findIndex(r=>r[0]==='Team'&&r[3]==='Cup Status'), j=rows.findIndex(r=>r[0]==='Team'&&r[2]==='Round');
   if(h<0)throw Error('Current status headers not found');
-  const current=rows.slice(h+1,j<0?rows.length:j).filter(r=>r[0]&&r[13]&&/^\d+$/.test(r[13])).map(r=>({name:r[0],status:r[3],gw:Number(r[4]),opp:r[5],rank:r[7],own:r[8],against:r[9],result:r[10],id:r[13]}));
-  const history=j<0?[]:rows.slice(j+1).filter(r=>r[0]&&r[9]&&/^\d+$/.test(r[1])).map(r=>({name:r[0],gw:Number(r[1]),opp:r[3],rank:r[5],own:r[6],against:r[7],result:r[8],id:r[9],oppId:r[10]}));
+  const current=rows.slice(h+1,j<0?rows.length:j).filter(r=>r[0]&&r[13]&&String(r[13]).trim()!=='16442'&&/^\d+$/.test(r[13])).map(r=>({name:r[0],status:r[3],gw:Number(r[4]),opp:r[5],rank:r[7],own:r[8],against:r[9],result:r[10],id:r[13]}));
+  const history=j<0?[]:rows.slice(j+1).filter(r=>r[0]&&r[9]&&String(r[9]).trim()!=='16442'&&/^\d+$/.test(r[1])).map(r=>({name:r[0],gw:Number(r[1]),opp:r[3],rank:r[5],own:r[6],against:r[7],result:r[8],id:r[9],oppId:r[10]}));
   await loadSideLeagueTeamMap();
   if(!el.isConnected)return;
   const rounds=[...new Set([...history,...current].map(t=>t.gw).filter(Boolean))].sort((a,b)=>a-b);
