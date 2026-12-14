@@ -15721,6 +15721,44 @@ function aleagueLmsOpponent(data,round,e){
  if(fallback.length===1)return opponent(fallback[0]);
  return fallback.length>1?'Match selection unavailable — '+fallback.map(opponent).join(' / '):'';
 }
+function aleagueLmsOverviewTableHtml(data){
+  const current = aleagueLmsRoundNum(data.currentRoundLabel);
+  const now = Date.now();
+  const codes = {'adelaide':'ADL','auckland':'AKL','brisbane':'BRI','central-coast':'CCM','macarthur':'MAC','melbourne-city':'MCY','melbourne-victory':'MVC','newcastle':'NEW','perth':'PER','sydney':'SYD','wellington':'WEL','western-sydney':'WSW'};
+  const players = new Map();
+  data.playerSummary.forEach(p => players.set(normalizeLmsText(p.name),p));
+  data.rounds.forEach(rd => rd.entries.forEach(e => {
+    const key=normalizeLmsText(e.name);
+    if(key && !players.has(key)) players.set(key,{name:e.name,lives:null,status:''});
+  }));
+  const sorted=[...players.values()].sort((a,b)=>
+    Number(/eliminated/i.test(a.status))-Number(/eliminated/i.test(b.status)) ||
+    (b.lives??-1)-(a.lives??-1) || a.name.localeCompare(b.name));
+  const revealed=rd=>{
+    if(current!==null && rd.roundNum<current)return true;
+    if(current!==null && rd.roundNum>current)return false;
+    const deadline=parseLmsDeadline(data.deadlineMap[normalizeLmsText(rd.name)]||'');
+    return !!deadline && deadline.getTime()<=now;
+  };
+  const head='<th>Participant</th><th>Lives</th>'+data.rounds.map(rd=>'<th>R'+rd.roundNum+'</th>').join('');
+  const rows=sorted.map(p=>{
+    const logoName=resolveSideLeagueTeamName(p.name);
+    const cells=data.rounds.map(rd=>{
+      if(!revealed(rd))return '<td class="lms-overview-cell locked" title="Tips not yet revealed">🔒</td>';
+      const e=rd.entries.find(e=>normalizeLmsText(e.name)===normalizeLmsText(p.name));
+      if(!e || !e.pick)return '<td class="lms-overview-cell">—</td>';
+      if(/^ELIMINATED/i.test(e.pick))return '<td class="lms-overview-cell eliminated" title="Eliminated">—</td>';
+      if(/^DNP$/i.test(e.pick)||/AWAITING\\s+TIP/i.test(e.pick))return '<td class="lms-overview-cell '+(/^DNP$/i.test(e.pick)?'loss':'awaiting')+'" title="No tip submitted">NT</td>';
+      const slug=liveALeagueLogo(e.pick).replace(/^logo\\//,'').replace(/\\.png$/,'');
+      const code=codes[slug]||e.pick;
+      const cls=e.result==='WIN'?'win':/^(LOSS|DRAW)$/.test(e.result)?'loss':'';
+      return '<td class="lms-overview-cell '+cls+'" title="'+liveEscape(e.pick+' — '+(e.result||'Pending'))+'">'+liveEscape(code)+'</td>';
+    }).join('');
+    return '<tr><td><img src="logo/'+teamLogoSlug(logoName)+'.png" class="table-team-logo" alt="" style="object-fit:contain" onerror="this.style.display=\'none\'">'+sideLeagueTeamLink(p.name)+'</td><td style="text-align:center">'+(p.lives??'—')+'</td>'+cells+'</tr>';
+  }).join('');
+  return '<div class="section-head" style="margin-top:32px;margin-bottom:10px"><h2 style="font-size:18px">Tips by Round</h2></div><div style="font-size:12px;margin-bottom:8px">Green = win · Red = life lost · NT = no tip · 🔒 = not yet revealed</div><div class="table-wrap" style="max-width:100%;overflow-x:auto"><table class="lms-overview-table aleague-lms-overview"><thead><tr>'+head+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+
 function renderAleagueLms(data, containerId){
   containerId = containerId || 'sideLeaguesContainer';
   const el = document.getElementById(containerId);
@@ -15794,7 +15832,7 @@ function renderAleagueLms(data, containerId){
     aleagueLmsTipsFormHtml(data) +
     `<div class="section-head" style="margin-top:32px;margin-bottom:10px;"><h2 style="font-size:18px;">A-League LMS</h2></div>
     <div class="round-tabs">${tabsHtml}</div>
-    <div class="lms-pick-list aleague-lms-picks">${rowsHtml}</div>`;
+    <div class="lms-pick-list aleague-lms-picks">${rowsHtml}</div>` + aleagueLmsOverviewTableHtml(data);
 
   el.querySelectorAll('.round-tab').forEach(btn=>{
     btn.addEventListener('click', ()=>{
