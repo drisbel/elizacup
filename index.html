@@ -15731,19 +15731,38 @@ function aleagueLmsOverviewTableHtml(data){
     const key=normalizeLmsText(e.name);
     if(key && !players.has(key)) players.set(key,{name:e.name,lives:null,status:''});
   }));
+  // Only show rounds up to the current round; fall back to populated rounds
+  // if the sheet's current-round marker is unavailable.
+  const lastRound = current ?? Math.max(0,...data.rounds.filter(rd=>rd.entries.some(e=>e.name && e.pick)).map(rd=>rd.roundNum));
+  const visibleRounds = data.rounds.filter(rd=>rd.roundNum<=lastRound);
+  const eliminationRound = p => {
+    if(p.lives!==0 && !/eliminated/i.test(p.status)) return -1;
+    let losses=0, lastLoss=-1;
+    for(const rd of visibleRounds){
+      const e=rd.entries.find(e=>normalizeLmsText(e.name)===normalizeLmsText(p.name));
+      if(!e) continue;
+      if(/^ELIMINATED/i.test(e.pick)) return lastLoss>=0 ? lastLoss : rd.roundNum-1;
+      if(/^(LOSS|DRAW)$/i.test(e.result)||/^DNP$/i.test(e.pick)){
+        lastLoss=rd.roundNum;
+        if(++losses>=3) return lastLoss;
+      }
+    }
+    return lastLoss;
+  };
+  const eliminatedAt=new Map([...players.values()].map(p=>[p,eliminationRound(p)]));
   const sorted=[...players.values()].sort((a,b)=>
-    Number(/eliminated/i.test(a.status))-Number(/eliminated/i.test(b.status)) ||
-    (b.lives??-1)-(a.lives??-1) || a.name.localeCompare(b.name));
+    (b.lives??-1)-(a.lives??-1) ||
+    eliminatedAt.get(b)-eliminatedAt.get(a) || a.name.localeCompare(b.name));
   const revealed=rd=>{
     if(current!==null && rd.roundNum<current)return true;
     if(current!==null && rd.roundNum>current)return false;
     const deadline=parseLmsDeadline(data.deadlineMap[normalizeLmsText(rd.name)]||'');
     return !!deadline && deadline.getTime()<=now;
   };
-  const head='<th>Participant</th><th>Lives</th>'+data.rounds.map(rd=>'<th>R'+rd.roundNum+'</th>').join('');
+  const head='<th>Participant</th><th>Lives</th>'+visibleRounds.map(rd=>'<th>R'+rd.roundNum+'</th>').join('');
   const rows=sorted.map(p=>{
     const logoName=resolveSideLeagueTeamName(p.name);
-    const cells=data.rounds.map(rd=>{
+    const cells=visibleRounds.map(rd=>{
       if(!revealed(rd))return '<td class="lms-overview-cell locked" title="Tips not yet revealed">🔒</td>';
       const e=rd.entries.find(e=>normalizeLmsText(e.name)===normalizeLmsText(p.name));
       if(!e || !e.pick)return '<td class="lms-overview-cell">—</td>';
