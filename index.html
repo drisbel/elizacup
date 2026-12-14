@@ -3669,6 +3669,8 @@ table.standings.compact.history-table tbody td:nth-child(2){text-align:left!impo
 .all-roddy-table td,.all-roddy-table th{text-align:center;white-space:nowrap}.all-roddy-table td:nth-child(2),.all-roddy-table th:nth-child(2){text-align:left}.all-roddy-table .table-team-logo{object-fit:contain;max-width:26px;max-height:26px}.all-roddy-table{min-width:650px}
 .all-roddy-controls{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px}.all-roddy-years{display:flex;align-items:center;flex-wrap:nowrap;gap:8px;max-width:100%;overflow-x:auto}.all-roddy-years label{display:inline-flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap;font-size:13px;padding:5px 6px;border:1px solid #8885;border-radius:5px;cursor:pointer}.all-roddy-years input{margin:0;width:14px;height:14px;flex:none}.all-roddy-rank{display:flex;align-items:center;gap:6px;white-space:nowrap}.all-roddy-table .all-roddy-active{font-weight:900!important}.all-roddy-table tbody td:nth-child(3):not(.all-roddy-active),.all-roddy-table tbody td:nth-child(4):not(.all-roddy-active){font-weight:400!important}@media(max-width:600px){.all-roddy-years{gap:3px}.all-roddy-years label{padding:4px 3px;font-size:11px;gap:3px}.all-roddy-years input{width:12px;height:12px}}
 .all-roddy-sort{font:inherit;font-weight:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;white-space:nowrap}.all-roddy-sort span{font-size:.75em;opacity:.65}.all-roddy-sort:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+.fpl-rest-fixture .fixture-card{background:#dedfe2!important;color:#62666d!important;border-color:#b7bac0!important}.fpl-rest-fixture .fixture-card .fixture-team-name,.fpl-rest-fixture .fixture-card .fixture-team-name a,.fpl-rest-fixture .fixture-score,.fpl-rest-fixture .fixture-score .upcoming{color:#62666d!important}.fpl-rest-fixture .playoff-seed-row{background:#c6c8cc!important;color:#42464d!important}
 </style>
 
 <style>
@@ -14472,6 +14474,16 @@ async function loadFplCupData(){
     }
     const fx = parseFplFixtures(rows, 33, v => AFL_ROUND_RE.test(v)); // AH, same base/round-test as NRL
     const schedule=new Map(rows.map(row=>[cell(row,39).toUpperCase(),cell(row,40)]).filter(([k,v])=>/^(ROUND|KNOCKOUT)\s+\d+$/.test(k)&&/^GW\s*\d+$/i.test(v)));
+    const finalRound=fx.gameweeks.find(g=>g.name==='ROUND 13');
+    if(finalRound){
+      const replay=finalRound.fixtures.filter(f=>String(f.matchNumber)==='23');
+      if(replay.length){
+        finalRound.fixtures=finalRound.fixtures.filter(f=>String(f.matchNumber)!=='23');
+        let replayRound=fx.gameweeks.find(g=>g.name==='ROUND 14');
+        if(!replayRound){replayRound={name:'ROUND 14',fixtures:[]};fx.gameweeks.push(replayRound);}
+        replayRound.fixtures.push(...replay.map(f=>({...f,description:'Grand Final Replay (if required)',conditionalReplay:true})));
+      }
+    }
     const matchIndex=new Map();
     for(const gw of fx.gameweeks){
       const n=Number(gw.name.match(/\d+/)?.[0]);
@@ -14495,7 +14507,7 @@ async function loadFplCupData(){
       const gw=fx.gameweeks[i];
       if(!gw.fixtures.some(f=>/LOS/i.test(f.bracket||''))||gw.fixtures.some(f=>/WIN/i.test(f.bracket||'')))continue;
       const next=fx.gameweeks.slice(i+1).find(q=>q.fixtures.some(f=>/WIN/i.test(f.bracket||'')));
-      if(next)gw.cupWaiting=next.fixtures.filter(f=>/WIN/i.test(f.bracket||'')).map(f=>({...f,homeScore:'',awayScore:'',bracket:'Winners Bracket · Rest this round · Next '+(next.cupGW||next.cupLabel)}));
+      if(next)gw.cupWaiting=next.fixtures.filter(f=>/WIN/i.test(f.bracket||'')).map(f=>({...f,homeScore:'',awayScore:'',restWeek:true,bracket:'Winners Bracket · Rest this round · Next '+(next.cupGW||next.cupLabel)}));
     }
     fplCupData = { table, fx };
     return fplCupData;
@@ -14822,8 +14834,8 @@ function knockoutAwareFixtureGridHtml(fixtures){
       ${g.fixtures.map(f => {
         const card = fplFixtureCardHtml(f);
         if(f.description||f.matchNumber){
-          return `<div class="fixture-card-wrap">
-            <div class="playoff-seed-row">${f.matchNumber?"MATCH "+f.matchNumber:f.description}</div>
+          return `<div class="fixture-card-wrap${f.restWeek?" fpl-rest-fixture":""}">
+            <div class="playoff-seed-row">${f.matchNumber?"MATCH "+f.matchNumber:f.description}${f.conditionalReplay?" · IF REQUIRED":""}</div>
             ${card}
           </div>`;
         }
@@ -18094,7 +18106,7 @@ async function elizaExportCompetitionFixtures(kind){
    const n1=numeric(nums[0]),n2=numeric(nums[1]);
    const valid=nums.length>=2&&Number.isFinite(n1)&&Number.isFinite(n2);
    const upcoming=!!score.querySelector('.upcoming') || !valid;
-   return {a,b,matchLabel:card.closest(".fixture-card-wrap")?.querySelector(".playoff-seed-row")?.textContent?.trim()||"",sa:valid?nums[0]:'',sb:valid?nums[1]:'',upcoming,wa:valid&&n1>n2,wb:valid&&n2>n1};
+   return {a,b,restWeek:!!card.closest(".fpl-rest-fixture"),matchLabel:card.closest(".fixture-card-wrap")?.querySelector(".playoff-seed-row")?.textContent?.trim()||"",sa:valid?nums[0]:'',sb:valid?nums[1]:'',upcoming,wa:valid&&n1>n2,wb:valid&&n2>n1};
  }
  function gather(root){
    let cards=[...root.querySelectorAll('.facup-card,.fixture-card')];
@@ -18117,7 +18129,7 @@ async function elizaExportCompetitionFixtures(kind){
    const theme=opts.color||'#28427c';
    const channels=String(theme).match(/^#([0-9a-f]{6})$/i);
    if(channels){const v=channels[1],r=parseInt(v.slice(0,2),16),g=parseInt(v.slice(2,4),16),b=parseInt(v.slice(4,6),16);const lum=(.2126*r+.7152*g+.0722*b)/255;stage.style.setProperty('--eliza-winner-text',lum>.54||(r>135&&g>105&&b<135)?'#132d5a':'#ffe08a');}
-   const matchMarkup=items=>items.map(m=>`<details class="live-match">${m.matchLabel?`<div style="font-size:14px;font-weight:800;padding:3px 8px;color:#222;background:#eee">${escape(m.matchLabel)}</div>`:""}<summary class="live-match-summary"><div class="live-match-head" style="background:${escape(theme)};color:#fff">
+   const matchMarkup=items=>items.map(m=>`<details class="live-match">${m.matchLabel?`<div style="font-size:14px;font-weight:800;padding:3px 8px;color:#222;background:#eee">${escape(m.matchLabel)}</div>`:""}<summary class="live-match-summary"><div class="live-match-head" style="background:${m.restWeek?"#d5d7db":escape(theme)};color:${m.restWeek?"#50545b":"#fff"}">
       <div class="live-match-name live-match-left ${m.wa?'eliza-export-winning-side':''}"><span>${escape(m.a.name)}</span><img src="${escape(m.a.logo)}" alt=""></div>
       <strong class="live-match-score${m.upcoming?' live-match-versus':''}">${m.upcoming?'<span class="upcoming">v</span>':`<span class="${m.wa?'eliza-export-winning-score':''}">${escape(m.sa)}</span><span class="live-score-dash">–</span><span class="${m.wb?'eliza-export-winning-score':''}">${escape(m.sb)}</span>`}</strong>
       <div class="live-match-name live-match-right ${m.wb?'eliza-export-winning-side':''}"><img src="${escape(m.b.logo)}" alt=""><span>${escape(m.b.name)}</span></div>
@@ -18131,7 +18143,7 @@ async function elizaExportCompetitionFixtures(kind){
        while(grid&&!grid.classList.contains('fixture-grid')&&!grid.classList.contains('playoff-banner'))grid=grid.nextElementSibling;
        if(!grid?.classList.contains('fixture-grid'))return;
        const items=gather(grid);if(!items.length)return;
-       const color=/WIN/i.test(key)?'#2563EB':/LOS/i.test(key)?'#EAB308':'#333333';
+       const color=/REST THIS ROUND/i.test(key)?'#737780':/WIN/i.test(key)?'#2563EB':/LOS/i.test(key)?'#EAB308':'#333333';
        sections.push({key,items,color});
      });
      if(sections.length&&sections.reduce((n,s)=>n+s.items.length,0)===matches.length){
