@@ -3670,7 +3670,7 @@ table.standings.compact.history-table tbody td:nth-child(2){text-align:left!impo
 .all-roddy-controls{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px}.all-roddy-years{display:flex;align-items:center;flex-wrap:nowrap;gap:8px;max-width:100%;overflow-x:auto}.all-roddy-years label{display:inline-flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap;font-size:13px;padding:5px 6px;border:1px solid #8885;border-radius:5px;cursor:pointer}.all-roddy-years input{margin:0;width:14px;height:14px;flex:none}.all-roddy-rank{display:flex;align-items:center;gap:6px;white-space:nowrap}.all-roddy-table .all-roddy-active{font-weight:900!important}.all-roddy-table tbody td:nth-child(3):not(.all-roddy-active),.all-roddy-table tbody td:nth-child(4):not(.all-roddy-active){font-weight:400!important}@media(max-width:600px){.all-roddy-years{gap:3px}.all-roddy-years label{padding:4px 3px;font-size:11px;gap:3px}.all-roddy-years input{width:12px;height:12px}}
 .all-roddy-sort{font:inherit;font-weight:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;white-space:nowrap}.all-roddy-sort span{font-size:.75em;opacity:.65}.all-roddy-sort:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 
-.fpl-rest-fixture .fixture-card{background:#dedfe2!important;color:#62666d!important;border-color:#b7bac0!important}.fpl-rest-fixture .fixture-card .fixture-team-name,.fpl-rest-fixture .fixture-card .fixture-team-name a,.fpl-rest-fixture .fixture-score,.fpl-rest-fixture .fixture-score .upcoming{color:#62666d!important}.fpl-rest-fixture .playoff-seed-row{background:#c6c8cc!important;color:#42464d!important}
+#sideLeaguesContainer .fixture-grid .fpl-rest-fixture .fixture-card,.fpl-rest-fixture .fixture-card{background:#666b73!important;color:#fff!important;border-color:#666b73!important}#sideLeaguesContainer .fixture-grid .fpl-rest-fixture .fixture-card .fixture-team-name,#sideLeaguesContainer .fixture-grid .fpl-rest-fixture .fixture-card .fixture-team-name a,#sideLeaguesContainer .fixture-grid .fpl-rest-fixture .fixture-score .upcoming,.fpl-rest-fixture .fixture-card .fixture-team-name,.fpl-rest-fixture .fixture-card .fixture-team-name a,.fpl-rest-fixture .fixture-score,.fpl-rest-fixture .fixture-score .upcoming{color:#fff!important}.fpl-rest-fixture .playoff-seed-row{background:#c6c8cc!important;color:#42464d!important}
 </style>
 
 <style>
@@ -14839,7 +14839,7 @@ function knockoutAwareFixtureGridHtml(fixtures){
     ${fplBracketNote(g.key)?`<div class="fpl-bracket-note" style="font-size:13px;font-weight:600;margin:6px 0 12px;">${fplBracketNote(g.key)}</div>`:""}
     <div class="fixture-grid">
       ${g.fixtures.map(f => {
-        const card = fplFixtureCardHtml(f);
+        const card = f.restWeek ? fplFixtureCardHtml(f).replace('<div class="fixture-card">','<div class="fixture-card" style="background:#666b73!important;background-color:#666b73!important;color:#fff!important;border-color:#666b73!important">') : fplFixtureCardHtml(f);
         if(f.description||f.matchNumber){
           return `<div class="fixture-card-wrap${f.restWeek?" fpl-rest-fixture":""}">
             <div class="playoff-seed-row">${f.matchNumber?"MATCH "+f.matchNumber:f.description}${f.conditionalReplay?" · IF REQUIRED":""}</div>
@@ -18136,7 +18136,7 @@ async function elizaExportCompetitionFixtures(kind){
    const theme=opts.color||'#28427c';
    const channels=String(theme).match(/^#([0-9a-f]{6})$/i);
    if(channels){const v=channels[1],r=parseInt(v.slice(0,2),16),g=parseInt(v.slice(2,4),16),b=parseInt(v.slice(4,6),16);const lum=(.2126*r+.7152*g+.0722*b)/255;stage.style.setProperty('--eliza-winner-text',lum>.54||(r>135&&g>105&&b<135)?'#132d5a':'#ffe08a');}
-   const matchMarkup=items=>items.map(m=>`<details class="live-match">${m.matchLabel?`<div style="font-size:14px;font-weight:800;padding:3px 8px;color:#222;background:#eee">${escape(m.matchLabel)}</div>`:""}<summary class="live-match-summary"><div class="live-match-head" style="background:${m.restWeek?"#d5d7db":escape(theme)};color:${m.restWeek?"#50545b":"#fff"}">
+   const matchMarkup=items=>items.map(m=>`<details class="live-match">${m.matchLabel?`<div style="font-size:14px;font-weight:800;padding:3px 8px;color:#222;background:#eee">${escape(m.matchLabel)}</div>`:""}<summary class="live-match-summary"><div class="live-match-head" style="background:${m.restWeek?"#666b73":escape(theme)}!important;color:#fff!important">
       <div class="live-match-name live-match-left ${m.wa?'eliza-export-winning-side':''}"><span>${escape(m.a.name)}</span><img src="${escape(m.a.logo)}" alt=""></div>
       <strong class="live-match-score${m.upcoming?' live-match-versus':''}">${m.upcoming?'<span class="upcoming">v</span>':`<span class="${m.wa?'eliza-export-winning-score':''}">${escape(m.sa)}</span><span class="live-score-dash">–</span><span class="${m.wb?'eliza-export-winning-score':''}">${escape(m.sb)}</span>`}</strong>
       <div class="live-match-name live-match-right ${m.wb?'eliza-export-winning-side':''}"><img src="${escape(m.b.logo)}" alt=""><span>${escape(m.b.name)}</span></div>
