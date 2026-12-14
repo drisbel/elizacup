@@ -14472,7 +14472,12 @@ async function loadFplCupData(){
       const firstDataRow = table.debug.headerRow;
       table.teams.forEach((team,i)=>{ team.next = cell(rows[firstDataRow+i]||[],22); });
     }
-    const fx = parseFplFixtures(rows, 33, v => AFL_ROUND_RE.test(v)); // AH, same base/round-test as NRL
+    const fx = parseFplFixtures(rows, 33, v => AFL_ROUND_RE.test(v)||/^KNOCKOUT\s*\d+$/i.test(v)); 
+    // Normalize knockout headings to the existing internal round keys.
+    for(const gw of fx.gameweeks){
+      const k=gw.name.match(/^KNOCKOUT\s*(\d+)$/i);
+      if(k)gw.name='ROUND '+(6+Number(k[1]));
+    }
     const schedule=new Map(rows.map(row=>[cell(row,39).toUpperCase(),cell(row,40)]).filter(([k,v])=>/^(ROUND|KNOCKOUT)\s+\d+$/.test(k)&&/^GW\s*\d+$/i.test(v)));
     const finalRound=fx.gameweeks.find(g=>g.name==='ROUND 13');
     if(finalRound){
@@ -14484,6 +14489,8 @@ async function loadFplCupData(){
         replayRound.fixtures.push(...replay.map(f=>({...f,description:'Grand Final Replay (if required)',conditionalReplay:true})));
       }
     }
+    fx.gameweeks.sort((a,b)=>Number(a.name.match(/\d+/)?.[0])-Number(b.name.match(/\d+/)?.[0]));
+    for(const gw of fx.gameweeks)for(const f of gw.fixtures)if(String(f.matchNumber)==='23')f.conditionalReplay=true;
     const matchIndex=new Map();
     for(const gw of fx.gameweeks){
       const n=Number(gw.name.match(/\d+/)?.[0]);
