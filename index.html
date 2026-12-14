@@ -14278,6 +14278,7 @@ function fplFixtureCardHtml(f){
     ? `<span class="${resultClass(homeWin)}">${f.homeScore}</span> – <span class="${resultClass(awayWin)}">${f.awayScore}</span>`
     : `<span class="upcoming">vs</span>`;
   const teamLogo = name => {
+    if(/^(WINNER|LOSER) MATCH /i.test(name))return `<span class="fixture-team-logo-wrap"></span>`;
     const logoName = resolveSideLeagueTeamName(name);
     return `<span class="fixture-team-logo-wrap">${name ? `<img src="logo/${teamLogoSlug(logoName)}.png" alt="" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${teamPlaceholderLogoDataUri(logoName)}';}">` : ""}</span>`;
   };
@@ -14470,6 +14471,32 @@ async function loadFplCupData(){
       table.teams.forEach((team,i)=>{ team.next = cell(rows[firstDataRow+i]||[],22); });
     }
     const fx = parseFplFixtures(rows, 33, v => AFL_ROUND_RE.test(v)); // AH, same base/round-test as NRL
+    const schedule=new Map(rows.map(row=>[cell(row,39).toUpperCase(),cell(row,40)]).filter(([k,v])=>/^(ROUND|KNOCKOUT)\s+\d+$/.test(k)&&/^GW\s*\d+$/i.test(v)));
+    const matchIndex=new Map();
+    for(const gw of fx.gameweeks){
+      const n=Number(gw.name.match(/\d+/)?.[0]);
+      gw.cupLabel=n>6?'KNOCKOUT '+(n-6):gw.name;
+      gw.cupGW=schedule.get(gw.cupLabel)||'';
+      for(const f of gw.fixtures)if(f.matchNumber)matchIndex.set(String(f.matchNumber),f);
+    }
+    const resolve=(name,seen=new Set())=>{
+      const m=String(name).match(/^(WINNER|LOSER) MATCH (\d+)$/i);
+      if(!m||seen.has(m[2]))return name;
+      const f=matchIndex.get(m[2]);if(!f)return name;
+      const a=parseInt(f.homeScore,10),b=parseInt(f.awayScore,10);
+      if(!Number.isFinite(a)||!Number.isFinite(b)||a===b)return name;
+      const next=new Set(seen);next.add(m[2]);
+      return resolve((a>b)===(m[1].toUpperCase()==='WINNER')?f.home:f.away,next);
+    };
+    for(const gw of fx.gameweeks){
+      for(const f of gw.fixtures){f.home=resolve(f.home);f.away=resolve(f.away);}
+    }
+    for(let i=0;i<fx.gameweeks.length;i++){
+      const gw=fx.gameweeks[i];
+      if(!gw.fixtures.some(f=>/LOS/i.test(f.bracket||''))||gw.fixtures.some(f=>/WIN/i.test(f.bracket||'')))continue;
+      const next=fx.gameweeks.slice(i+1).find(q=>q.fixtures.some(f=>/WIN/i.test(f.bracket||'')));
+      if(next)gw.cupWaiting=next.fixtures.filter(f=>/WIN/i.test(f.bracket||'')).map(f=>({...f,homeScore:'',awayScore:'',bracket:'Winners Bracket · Rest this round · Next '+(next.cupGW||next.cupLabel)}));
+    }
     fplCupData = { table, fx };
     return fplCupData;
   }).catch(err => {
@@ -14712,7 +14739,7 @@ function wireSideLeagueRoundTabs(fx, roundGroupKey, onRoundChange){
     return;
   }
 
-  roundTabsEl.innerHTML = gws.map(gw => `<button class="round-tab" data-name="${gw.name}">${gw.name}</button>`).join("");
+  roundTabsEl.innerHTML = gws.map(gw => `<button class="round-tab" data-name="${gw.name}">${gw.cupLabel||gw.name}${gw.cupGW?" · "+gw.cupGW:""}</button>`).join("");
 
   const defaultIdx = fxCurrentRoundIndex(gws);
   const savedName = sideLeagueActiveRound[roundGroupKey];
@@ -14745,7 +14772,7 @@ function renderSideLeagueFixtures(gw){
     return;
   }
   container.className = "";
-  container.innerHTML = knockoutAwareFixtureGridHtml(gw.fixtures);
+  container.innerHTML = knockoutAwareFixtureGridHtml([...(gw.cupWaiting||[]),...gw.fixtures]);
 }
 
 // Renders a flat fixture-grid normally, but if the fixtures carry bracket
@@ -14759,6 +14786,7 @@ function fplBracketTitle(key){
 }
 function fplBracketNote(key){
   const name=String(key||"").toUpperCase();
+  if(name.includes("REST THIS ROUND")) return "No winners bracket matches this gameweek. Upcoming pairings shown below.";
   if(name.includes("WIN")) return "Winners advance, losing teams drop to the losers bracket.";
   if(name.includes("LOS")) return "Winners advance, losing teams are eliminated.";
   return "";
@@ -14793,9 +14821,9 @@ function knockoutAwareFixtureGridHtml(fixtures){
     <div class="fixture-grid">
       ${g.fixtures.map(f => {
         const card = fplFixtureCardHtml(f);
-        if(f.description){
+        if(f.description||f.matchNumber){
           return `<div class="fixture-card-wrap">
-            <div class="playoff-seed-row">${f.description}</div>
+            <div class="playoff-seed-row">${f.matchNumber?"MATCH "+f.matchNumber:f.description}</div>
             ${card}
           </div>`;
         }
@@ -18066,7 +18094,7 @@ async function elizaExportCompetitionFixtures(kind){
    const n1=numeric(nums[0]),n2=numeric(nums[1]);
    const valid=nums.length>=2&&Number.isFinite(n1)&&Number.isFinite(n2);
    const upcoming=!!score.querySelector('.upcoming') || !valid;
-   return {a,b,sa:valid?nums[0]:'',sb:valid?nums[1]:'',upcoming,wa:valid&&n1>n2,wb:valid&&n2>n1};
+   return {a,b,matchLabel:card.closest(".fixture-card-wrap")?.querySelector(".playoff-seed-row")?.textContent?.trim()||"",sa:valid?nums[0]:'',sb:valid?nums[1]:'',upcoming,wa:valid&&n1>n2,wb:valid&&n2>n1};
  }
  function gather(root){
    let cards=[...root.querySelectorAll('.facup-card,.fixture-card')];
@@ -18089,7 +18117,7 @@ async function elizaExportCompetitionFixtures(kind){
    const theme=opts.color||'#28427c';
    const channels=String(theme).match(/^#([0-9a-f]{6})$/i);
    if(channels){const v=channels[1],r=parseInt(v.slice(0,2),16),g=parseInt(v.slice(2,4),16),b=parseInt(v.slice(4,6),16);const lum=(.2126*r+.7152*g+.0722*b)/255;stage.style.setProperty('--eliza-winner-text',lum>.54||(r>135&&g>105&&b<135)?'#132d5a':'#ffe08a');}
-   const matchMarkup=items=>items.map(m=>`<details class="live-match"><summary class="live-match-summary"><div class="live-match-head" style="background:${escape(theme)};color:#fff">
+   const matchMarkup=items=>items.map(m=>`<details class="live-match">${m.matchLabel?`<div style="font-size:14px;font-weight:800;padding:3px 8px;color:#222;background:#eee">${escape(m.matchLabel)}</div>`:""}<summary class="live-match-summary"><div class="live-match-head" style="background:${escape(theme)};color:#fff">
       <div class="live-match-name live-match-left ${m.wa?'eliza-export-winning-side':''}"><span>${escape(m.a.name)}</span><img src="${escape(m.a.logo)}" alt=""></div>
       <strong class="live-match-score${m.upcoming?' live-match-versus':''}">${m.upcoming?'<span class="upcoming">v</span>':`<span class="${m.wa?'eliza-export-winning-score':''}">${escape(m.sa)}</span><span class="live-score-dash">–</span><span class="${m.wb?'eliza-export-winning-score':''}">${escape(m.sb)}</span>`}</strong>
       <div class="live-match-name live-match-right ${m.wb?'eliza-export-winning-side':''}"><img src="${escape(m.b.logo)}" alt=""><span>${escape(m.b.name)}</span></div>
