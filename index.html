@@ -15748,8 +15748,8 @@ function aleagueLmsOverviewTableHtml(data){
       const e=rd.entries.find(e=>normalizeLmsText(e.name)===normalizeLmsText(p.name));
       if(!e || !e.pick)return '<td class="lms-overview-cell">—</td>';
       if(/^ELIMINATED/i.test(e.pick))return '<td class="lms-overview-cell eliminated" title="Eliminated">—</td>';
-      if(/^DNP$/i.test(e.pick)||/AWAITING\\s+TIP/i.test(e.pick))return '<td class="lms-overview-cell '+(/^DNP$/i.test(e.pick)?'loss':'awaiting')+'" title="No tip submitted">NT</td>';
-      const slug=liveALeagueLogo(e.pick).replace(/^logo\\//,'').replace(/\\.png$/,'');
+      if(/^DNP$/i.test(e.pick)||/AWAITING\s+TIP/i.test(e.pick))return '<td class="lms-overview-cell '+(/^DNP$/i.test(e.pick)?'loss':'awaiting')+'" title="No tip submitted">NT</td>';
+      const slug=liveALeagueLogo(e.pick).split('/').pop().replace('.png','');
       const code=codes[slug]||e.pick;
       const cls=e.result==='WIN'?'win':/^(LOSS|DRAW)$/.test(e.result)?'loss':'';
       return '<td class="lms-overview-cell '+cls+'" title="'+liveEscape(e.pick+' — '+(e.result||'Pending'))+'">'+liveEscape(code)+'</td>';
