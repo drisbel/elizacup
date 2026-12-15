@@ -579,6 +579,23 @@
   .home-hero-sub p:last-child{margin-bottom:0;}
   .home-hero-sub a{color:var(--pitch);font-weight:600;text-decoration:underline;}
 
+
+  /* Homepage welcome banner — approved preview */
+  .home-welcome-v2{background:#111;color:#f6f2e8;display:flex;align-items:center;justify-content:space-between;gap:25px;padding:32px 38px;border-radius:6px;border-bottom:4px solid #b79a55;text-align:left;margin-bottom:28px;}
+  .home-welcome-copy{min-width:0;flex:1;}
+  .home-welcome-v2 h1{font:800 70px/1 'Barlow Condensed',sans-serif;letter-spacing:1px;margin:6px 0;color:#f6f2e8;}
+  .home-welcome-v2 .home-welcome-lead{font-size:20px;font-weight:600;margin:0;}
+  .home-welcome-v2 .home-welcome-intro{font-size:15px;font-weight:400;line-height:1.5;max-width:900px;color:#d5d0c6;margin:10px 0 0;}
+  .home-welcome-v2 img{width:150px;height:150px;object-fit:contain;flex-shrink:0;}
+  .home-welcome-v2 a{font-weight:700;text-decoration:underline;color:#f6f2e8;}
+  @media(max-width:600px){
+    .home-welcome-v2{position:relative;display:block;padding:20px;}
+    .home-welcome-v2 h1{font-size:47px;padding-right:75px;}
+    .home-welcome-v2 .home-welcome-lead{font-size:16px;padding-right:75px;min-height:38px;}
+    .home-welcome-v2 img{position:absolute;right:20px;top:20px;width:65px;height:75px;}
+    .home-welcome-v2 .home-welcome-intro{font-size:14px;}
+  }
+
   .home-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;}
   .home-card{
     display:block;background:#fff;border:1px solid var(--line-light);border-radius:6px;
@@ -17195,16 +17212,16 @@ function renderHome(){
   const container = document.getElementById('homeContainer');
   container.innerHTML = `
     <div class="home-hero">
-      <div class="home-hero-banner">
-        <img src="logo/eliza-logo.png" alt="Eliza Cup" onerror="this.style.display='none';">
-        <div class="home-hero-banner-text">ELIZA CUP</div>
-      </div>
+      <section class="home-welcome-v2">
+        <div class="home-welcome-copy">
+          <h1>ELIZA CUP</h1>
+          <p class="home-welcome-lead">Welcome to the official website of the Eliza Cup, the greatest fantasy league in the world.</p>
+          <p class="home-welcome-intro">The Eliza Cup is a fully integrated 3 tier system A-League Fantasy competition with promotion and relegation across seasons. Winners of the Eliza Cup receive a physical engraved trophy at the end of the season. Running alongside the Head-to-Head leagues, the Eliza Cup also runs an overall league, an FA Cup-style knockout competition, and a Champions League as well as various side leagues for other fantasy competitions.</p>
+          <p class="home-welcome-intro">If you would like more information on the league, please join us on our social links at the bottom of the page or reach out via the <a href="#" onclick="goToContact();return false;">contact form</a>.</p>
+        </div>
+        <img src="logo/eliza-logo.png" alt="Eliza Cup crest" onerror="this.style.display='none';">
+      </section>
       <a class="home-live-banner" href="#live" onclick="goToDivision(DIVISIONS.find(d=>d.id==='live'));return false;" aria-label="Open Live Match Centre"><span class="home-live-dot"></span><span>LIVE MATCH CENTRE</span><span class="home-live-arrow">VIEW LIVE SCORES →</span></a>
-      <div class="home-hero-sub">
-        <p>Welcome to the official website of the Eliza Cup, the greatest fantasy league in the world.</p>
-        <p>The Eliza Cup is a fully integrated 3 tier system A-League Fantasy competition with promotion and relegation across seasons. Winners of the Eliza Cup receive a physical engraved trophy at the end of the season. Running alongside the Head-to-Head leagues, the Eliza Cup also runs an overall league, an FA Cup-style knockout competition, and a Champions League as well as various side leagues for other fantasy competitions.</p>
-        <p>If you would like more information on the league, please join us on our social links at the bottom of the page or reach out via the <a href="#" onclick="goToContact();return false;">contact form</a>.</p>
-      </div>
     </div>
 
     <div class="home-card-grid">
