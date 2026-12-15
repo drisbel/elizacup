@@ -14466,7 +14466,7 @@ async function loadFplOverallCupPage(){
   await loadSideLeagueTeamMap();
   if(!el.isConnected)return;
   const rounds=[...new Set([...history,...current].map(t=>t.gw).filter(Boolean))].sort((a,b)=>a-b);
-  const latest=Number((rows[1]?.[0]||'').match(/GW(\d+)/)?.[1])||rounds.at(-1)||0;
+  const latest=Math.max(0,Number((rows[1]?.[0]||'').match(/GW(\d+)/)?.[1])||0,...rounds);
   let selected=latest,filter='all';
   const esc=liveEscape, card=(n,l)=>'<div class="sc-stat"><strong>'+n+'</strong><small>'+l+'</small></div>';
   const excluded=t=>['ELIMINATED','NOT QUALIFIED','AWAITING QUALIFICATION'].includes(t.status);
