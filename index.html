@@ -5702,7 +5702,7 @@ function renderLiveCentre(){
   const grouped=c.id==='ecl'&&/^(?:match\s*day|md)\s*[123]\b/i.test(round.trim());
   const fixtureHtml=grouped?['A','B','C'].map(group=>{
    const items=fixtures.filter(f=>f.group===group);
-   return items.length?`<h4 class="live-ecl-group-heading" style="margin:12px 0 6px;font-size:15px;font-weight:800;text-align:left">GROUP ${group}</h4>${grid(items)}`:'';
+   return items.length?`<h4 class="live-ecl-group-heading" style="margin:12px 0 6px;font-size:15px;font-weight:800;text-align:center;background:#ffdd00;color:#000;padding:6px 8px;border-radius:4px">GROUP ${group}</h4>${grid(items)}`:'';
   }).join(''):grid(fixtures);
   return `<section class="live-comp-section" id="live-comp-${c.id}">
    <h3 class="live-comp-heading">
@@ -8098,11 +8098,11 @@ function eclFixturesHtml(){
   matchdays.forEach(md=>{
     const mdFixtures = eclFixtures.filter(f=>f.matchday===md);
     html += `<div style="margin-top:16px;" data-h2h-round="${md}">
-      <div style="font-family:'Barlow Condensed',sans-serif;font-size:15px;color:var(--ink);margin-bottom:8px;letter-spacing:0.05em;">${md}</div>`;
+      <div style="font-family:'Barlow Condensed',sans-serif;font-size:15px;color:var(--ink);margin-bottom:8px;letter-spacing:0.05em;">${md} <button type="button" class="social-export-download" onclick="elizaExportCompetitionFixtures(\'ecl\',this.dataset.round)" data-round="${esc(md)}">EXPORT\'</button></div>`;
     ["A","B","C"].forEach(groupLetter=>{
       const groupFixtures = mdFixtures.filter(f => (f.group||"").toUpperCase() === groupLetter);
       if(groupFixtures.length === 0) return;
-      html += `<div style="font-family:'Barlow',sans-serif;font-size:11px;color:#000;text-transform:uppercase;letter-spacing:0.05em;margin:8px 0 6px;">Group ${groupLetter}</div>
+      html += `<div style="font-family:'Barlow',sans-serif;font-size:11px;color:#000;text-transform:uppercase;letter-spacing:0.05em;margin:8px 0 6px;background:#ffdd00;color:#000;text-align:center;font-weight:800;padding:6px;">Group ${groupLetter}</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">`;
       groupFixtures.forEach(f=>{
         const played = f.homeScore !== null && f.awayScore !== null;
@@ -8212,7 +8212,7 @@ function eclKnockoutHtml(){
     </div>`;
   eclKnockoutRounds.forEach(round=>{
     html += `<div style="margin-top:16px;">
-      <div style="font-family:'Barlow Condensed',sans-serif;font-size:15px;color:var(--ink);margin-bottom:8px;letter-spacing:0.05em;">${round.name}</div>
+      <div style="font-family:'Barlow Condensed',sans-serif;font-size:15px;color:var(--ink);margin-bottom:8px;letter-spacing:0.05em;">${round.name} <button type="button" class="social-export-download" onclick="elizaExportCompetitionFixtures(\'ecl\',this.dataset.round)" data-round="${esc(round.name)}">EXPORT\'</button></div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">`;
     round.fixtures.forEach(f=>{ html += `<details class="competition-h2h-match" data-h2h-round="${round.name}" data-names='${JSON.stringify([f.home,f.away]).replace(/'/g,"&#39;")}'><summary>${eclFixtureCardHtml(f)}</summary><div class="division-h2h-unavailable">Loading historical lineups…</div></details>`; });
     html += `</div></div>`;
@@ -18273,7 +18273,7 @@ async function elizaExportCompetitionFixtures(kind){
       <strong class="live-match-score${m.upcoming?' live-match-versus':''}">${m.upcoming?'<span class="upcoming">v</span>':`<span class="${m.wa?'eliza-export-winning-score':''}">${escape(m.sa)}</span><span class="live-score-dash">–</span><span class="${m.wb?'eliza-export-winning-score':''}">${escape(m.sb)}</span>`}</strong>
       <div class="live-match-name live-match-right ${m.wb?'eliza-export-winning-side':''}"><img src="${escape(m.b.logo)}" alt=""><span>${escape(m.b.name)}</span></div>
       </div></summary></details>`).join('');
-   let markup=matchMarkup(matches);
+   let markup=opts.groups?opts.groups.map(g=>`<div style="grid-column:1/-1;background:#ffdd00;color:#000;text-align:center;font-weight:800;padding:6px 8px">GROUP ${escape(g.key)}</div>${matchMarkup(g.items)}`).join(""):matchMarkup(matches);
    if(opts.brackets){
      const sections=[];
      root.querySelectorAll('.playoff-banner').forEach(banner=>{
@@ -18337,10 +18337,18 @@ async function elizaExportCompetitionFixtures(kind){
    const id=currentDivision?.id||'d1';
    return render(source,{label:id==='d1'?'Division 1':currentDivision?.label||'Division',round:roundLabel(source,'Fixtures'),color:currentDivision?.color||liveCompetitionTheme(id).background,logo:logoMap[id]});
  };
- elizaExportCompetitionFixtures=async function(kind){
+ elizaExportCompetitionFixtures=async function(kind,selected){
    const id=kind==='cup'?'facup':'ecl',root=document.getElementById(kind==='cup'?'facupContainer':'eclContainer');
    if(!root)return;
    const opts={label:kind==='cup'?'FA Cup':'ECL',round:roundLabel(root,'Fixtures'),color:liveCompetitionTheme(id).background,logo:logoMap[id]};
+   if(kind==='ecl'){
+     const round=selected||liveRoundLabels.ecl||eclFixtures[0]?.matchday;
+     const md=String(round||'').match(/^(?:match\s*day|md)\s*(\d+)/i);
+     const fixtures=md?eclFixtures.filter(f=>f.matchday.toUpperCase()==='MD'+md[1]):(eclKnockoutRounds.find(r=>r.name.toLowerCase()===String(round).toLowerCase()||r.name.toLowerCase()===cleanECLRoundName(String(round)).toLowerCase())?.fixtures||[]);
+     const convert=f=>{const played=f.homeScore!=null&&f.awayScore!=null;const team=name=>({name,logo:'logo/'+teamLogoSlug(name)+'.png'});return {a:team(f.home),b:team(f.away),sa:f.homeScore,sb:f.awayScore,upcoming:!played,wa:played&&f.homeScore>f.awayScore,wb:played&&f.awayScore>f.homeScore};};
+     const groups=md?['A','B','C'].map(key=>({key,items:fixtures.filter(f=>String(f.group).toUpperCase()===key).map(convert)})).filter(g=>g.items.length):null;
+     return render(root,{...opts,round:md?'Matchday '+md[1]:round,matches:fixtures.map(convert),groups});
+   }
    const matches=gather(root);
    if(kind==='cup'&&matches.length>16){
      // This is the active fixture exporter (the older exporter above is overridden).
