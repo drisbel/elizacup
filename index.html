@@ -7561,6 +7561,25 @@ async function exportRoddyImage(){
     await Promise.all(Array.from(stage.querySelectorAll('img')).map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.addEventListener('load',resolve,{once:true});img.addEventListener('error',resolve,{once:true});setTimeout(resolve,3000)})));
     if(document.fonts?.ready)await document.fonts.ready;
     if(document.fonts){await Promise.all([document.fonts.load('700 16px Barlow'),document.fonts.load('700 19px Barlow Condensed')]);await document.fonts.ready;}
+    // Size the featured table to its actual longest team name, not a fixed wide column.
+    const featured=stage.querySelector('.roddy-export-featured');
+    const topBlock=stage.querySelector('.re-top-block');
+    const names=[...featured.querySelectorAll('.re-team-name')];
+    const measure=document.createElement('span');
+    measure.style.cssText='position:absolute;visibility:hidden;white-space:nowrap;width:max-content;';
+    stage.appendChild(measure);
+    let longest=0;
+    for(const name of names){
+      const style=getComputedStyle(name);
+      measure.style.font=style.font;
+      measure.style.letterSpacing=style.letterSpacing;
+      measure.textContent=name.textContent;
+      longest=Math.max(longest,measure.getBoundingClientRect().width);
+    }
+    measure.remove();
+    const fixed=[...featured.querySelectorAll('col')].reduce((sum,col)=>sum+(parseFloat(col.style.width)||0),0);
+    topBlock.style.width=Math.ceil(fixed+longest+34+2+6+14)+'px';
+
   // Use the actual intrinsic image ratio, overriding any site-wide logo sizing rules.
   for(const img of stage.querySelectorAll('.rp-logo-box img')){
    if(img.naturalWidth&&img.naturalHeight){
