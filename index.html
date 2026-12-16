@@ -12072,14 +12072,6 @@ function renderTeamProfile(data){
     </div>`;
   }
 
-  if(liveKey(teamName) === liveKey('Jarvis Zebras')){
-    html += `<div class="spooners-days-counter" role="status" aria-label="Days since Last Div 1 win">
-      <span class="spooners-days-number">${jarvisDaysSinceLastDivOneWin()}</span>
-      <div><div class="spooners-days-label">Days since Last Div 1 win</div>
-      <div class="spooners-days-since">Since Saturday, 1 February 2025</div></div>
-    </div>`;
-  }
-
   if(liveKey(teamName) === liveKey('Stairway To Evans')){
     html += `<div class="spooners-days-counter" role="status" aria-label="Days played without a Roddy">
       <span class="spooners-days-number">${stairwayDaysWithoutRoddy()}</span>
