@@ -1061,6 +1061,7 @@
     min-width:34px;padding:3px 6px;border-radius:4px;font-size:10.5px;font-weight:600;
     font-family:'Barlow',sans-serif;
   }
+  .chip-pill.chip-tc{background:#ffdd66;color:#382600;font-weight:800;}
   .chip-pill.chip-bb{background:#E1E9F7;color:#28427c;}
   .chip-pill.chip-uc{background:#FFF6CC;color:#B8930A;}
   .chip-pill.chip-fh{background:#F9E0DC;color:#A8443A;}
@@ -7467,11 +7468,28 @@ function roddyCorrectionAudit(entries,rows,overrides){
  }
  return {entries,rules:rules.size,squads:squads.size,matchedTeams};
 }
+function roddyBoostBalances(entries,history,current){
+ const key=v=>String(v??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const weeks=new Map();
+ for(const r of [...history,...current]){
+  const team=key(r[0]),gw=Number(r[3]);if(!team||!Number.isInteger(gw)||gw<1)continue;
+  if(!weeks.has(team))weeks.set(team,new Map());
+  weeks.get(team).set(gw,key(r[9]));
+ }
+ const latest=Math.max(0,...[...weeks.values()].flatMap(w=>[...w.keys()]));
+ for(const e of entries){
+  const w=weeks.get(key(e.team));
+  e.boostsRemaining=w&&w.size===latest?Math.max(0,5-[...w.values()].filter(c=>c==='transferboost'||c==='tb').length):null;
+ }
+}
 async function loadRoddyOverrides(){
  const entries=roddyEntries.map(e=>({...e}));roddyDisplayEntries=entries;
  try{
  const read=async(gid,range)=>{const url='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&gid='+gid+'&range='+range+'&headers=0&cachebust='+Date.now();const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);return Papa.parse(await res.text(),{skipEmptyLines:false}).data;};
- const [rows,overrides]=await Promise.all([read(1112394011,'A1:DL100'),read(6052606,'A1:F200')]);
+ const currentPromise=read(1112394011,'A1:DL100');
+ const boostPromise=Promise.all([read(469128274,'A1:J2500'),currentPromise]).then(([history,current])=>roddyBoostBalances(entries,history,current)).catch(err=>{roddyDebug.boostError=String(err);console.warn('Roddy boost balances unavailable',err);});
+ const [rows,overrides]=await Promise.all([currentPromise,read(6052606,'A1:F200')]);
+ await boostPromise;
  const result=roddyCorrectionAudit(entries,rows,overrides);
  roddyDebug.overrideRules=result.rules;roddyDebug.overrideSquads=result.squads;roddyDebug.matchedTeams=result.matchedTeams;
  roddyDebug.adjustedTeams=entries.filter(e=>e.overrideDelta).length;
@@ -7489,7 +7507,7 @@ function renderRoddy(){
   el.className = "";
   let html = `<div class="table-wrap"><table class="standings compact roddy-table"><thead><tr>
     <th>Pos</th><th class="league-change-col">Chg</th><th>Team</th><th>Division</th><th>Total</th><th>Chip</th><th>Round</th>
-    <th>TC Chip</th><th>BB Chip</th><th>Overall</th>
+    <th>Boosts Left</th><th>TC Chip</th><th>BB Chip</th><th>Overall</th>
   </tr></thead><tbody>`;
   const displayEntries=roddyDisplayEntries||roddyEntries;
   displayEntries.forEach(e=>{
@@ -7502,6 +7520,7 @@ function renderRoddy(){
       <td class="pts roddy-total-focus">${e.total}${liveOverrideMark(e.overrideDelta)}</td>
       <td>${e.chip || "—"}</td>
       <td>${e.round || "—"}${liveOverrideMark(e.overrideDelta)}</td>
+      <td class="roddy-boosts">${e.boostsRemaining??"—"}</td>
       ${e.chips.map((c,i) => {
         const chipName = ["TC","BB"][i];
         const chipType = ["tc","bb"][i];
@@ -7533,9 +7552,9 @@ async function exportRoddyImage(){
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmt=v=>v===null||v===undefined||String(v).trim()===''?'—':esc(v);
   const logo=e=>`<span class="re-logo-box"><img src="logo/${encodeURIComponent(teamLogoSlug(e.team))}.png" crossorigin="anonymous" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${teamPlaceholderLogoDataUri(e.team)}'}"></span>`;
-  const table=(items,featured)=>`<table class="roddy-export-table ${featured?'roddy-export-featured':''}"><colgroup><col style="width:37px"><col style="width:45px"><col><col style="width:52px"><col style="width:61px"><col style="width:56px"><col style="width:48px"><col style="width:62px"></colgroup><thead><tr><th>POS</th><th>CHG</th><th>TEAM</th><th>DIV</th><th>TOTAL</th><th>ROUND</th><th>CHIP</th><th>OVERALL</th></tr></thead><tbody>${items.map(e=>{const color=getDivisionColorByLabel(e.division);return `<tr style="--row-div-color:${color};background:${color};color:#fff"><td class="re-pos">${e.pos}</td><td class="re-change">${positionMovementHtml(e.movement)}</td><td><div class="re-team">${logo(e)}<span class="re-team-name">${esc(e.team)}</span></div></td><td><span class="re-div" style="background:${color}">${esc(getDivisionShortLabel(e.division))}</span></td><td class="re-total">${fmt(e.total)}${liveOverrideMark(e.overrideDelta)}</td><td class="re-score">${highestRoundScore!==null&&String(e.round??"").trim()!==""&&Number(e.round)===highestRoundScore?`<span class="re-best-round">${fmt(e.round)}</span>`:fmt(e.round)}${liveOverrideMark(e.overrideDelta)}</td><td class="re-chip">${fmt(e.chip)}</td><td class="re-rank">${fmt(e.overall)}</td></tr>`}).join('')}</tbody></table>`;
+  const table=(items,featured)=>`<table class="roddy-export-table ${featured?'roddy-export-featured':''}"><colgroup><col style="width:37px"><col style="width:45px"><col><col style="width:52px"><col style="width:61px"><col style="width:56px"><col style="width:48px"><col style="width:65px"><col style="width:42px"><col style="width:62px"></colgroup><thead><tr><th>POS</th><th>CHG</th><th>TEAM</th><th>DIV</th><th>TOTAL</th><th>ROUND</th><th>CHIP</th><th>BOOSTS<br>LEFT</th><th>TC</th><th>OVERALL</th></tr></thead><tbody>${items.map(e=>{const color=getDivisionColorByLabel(e.division);return `<tr style="--row-div-color:${color};background:${color};color:#fff"><td class="re-pos">${e.pos}</td><td class="re-change">${positionMovementHtml(e.movement)}</td><td><div class="re-team">${logo(e)}<span class="re-team-name">${esc(e.team)}</span></div></td><td><span class="re-div" style="background:${color}">${esc(getDivisionShortLabel(e.division))}</span></td><td class="re-total">${fmt(e.total)}${liveOverrideMark(e.overrideDelta)}</td><td class="re-score">${highestRoundScore!==null&&String(e.round??"").trim()!==""&&Number(e.round)===highestRoundScore?`<span class="re-best-round">${fmt(e.round)}</span>`:fmt(e.round)}${liveOverrideMark(e.overrideDelta)}</td><td class="re-chip">${fmt(e.chip)}</td><td class="re-boosts">${fmt(e.boostsRemaining)}</td><td>${String(e.chips?.[0]||"").trim().toUpperCase()==="TC"?`<span class="chip-pill chip-tc">TC</span>`:fmt(e.chips?.[0])}</td><td class="re-rank">${fmt(e.overall)}</td></tr>`}).join('')}</tbody></table>`;
   const stage=document.createElement('div');stage.className='roddy-export-stage';
-  stage.style.cssText='position:fixed;left:-16000px;top:0;width:1190px;box-sizing:border-box;z-index:-1;background:#f3f6fc;padding:22px 25px 27px;color:#16243e;font-family:Barlow,Arial,sans-serif';
+  stage.style.cssText='position:fixed;left:-16000px;top:0;width:1400px;box-sizing:border-box;z-index:-1;background:#f3f6fc;padding:22px 25px 27px;color:#16243e;font-family:Barlow,Arial,sans-serif';
   stage.innerHTML=`<div class="re-header"><img class="re-header-logo" src="logo/roddy-logo.png" crossorigin="anonymous" alt="Roddy Rodriguez Cup logo"><div class="re-header-text"><div class="re-kicker">ELIZA CUP · 2026/27</div><div class="re-title">RODDY RODRIGUEZ CUP</div><div class="re-subtitle">Leaderboard · ${ordered.length} teams</div></div></div><div class="re-top-block"><div class="re-section-title">TOP 10</div>${table(top,true)}</div><div class="re-section-title re-remaining-title">REMAINING TEAMS</div><div class="re-columns"><div>${table(remaining.slice(0,halfway),false)}</div><div>${table(remaining.slice(halfway),false)}</div></div>${ordered.some(e=>e.overrideDelta)?'<div class="live-override-notice">* Scores include temporary Sokkah corrections. Overall ranks remain official Sokkah ranks.</div>':''}`;
   document.body.appendChild(stage);
   try{
