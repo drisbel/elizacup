@@ -5702,7 +5702,7 @@ function renderLiveCentre(){
   const grouped=c.id==='ecl'&&/^(?:match\s*day|md)\s*[123]\b/i.test(round.trim());
   const fixtureHtml=grouped?['A','B','C'].map(group=>{
    const items=fixtures.filter(f=>f.group===group);
-   return items.length?`<h4 class="live-ecl-group-heading" style="margin:12px 0 6px;font-size:15px;font-weight:800;text-align:center;background:#ffdd00;color:#000;padding:6px 8px;border-radius:4px">GROUP ${group}</h4>${grid(items)}`:'';
+   return items.length?`<h4 class="live-ecl-group-heading" style="margin:0;font-size:15px;font-weight:800;text-align:center;background:#ffdd00;color:#000;padding:6px 8px;border-radius:0">GROUP ${group}</h4>${grid(items)}`:'';
   }).join(''):grid(fixtures);
   return `<section class="live-comp-section" id="live-comp-${c.id}">
    <h3 class="live-comp-heading">
@@ -8102,7 +8102,7 @@ function eclFixturesHtml(){
     ["A","B","C"].forEach(groupLetter=>{
       const groupFixtures = mdFixtures.filter(f => (f.group||"").toUpperCase() === groupLetter);
       if(groupFixtures.length === 0) return;
-      html += `<div style="font-family:'Barlow',sans-serif;font-size:11px;color:#000;text-transform:uppercase;letter-spacing:0.05em;margin:8px 0 6px;background:#ffdd00;color:#000;text-align:center;font-weight:800;padding:6px;">Group ${groupLetter}</div>
+      html += `<div style="font-family:'Barlow',sans-serif;font-size:11px;color:#000;text-transform:uppercase;letter-spacing:0.05em;margin:0;background:#ffdd00;color:#000;text-align:center;font-weight:800;padding:6px;">Group ${groupLetter}</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">`;
       groupFixtures.forEach(f=>{
         const played = f.homeScore !== null && f.awayScore !== null;
@@ -18292,7 +18292,7 @@ async function elizaExportCompetitionFixtures(kind){
    stage.innerHTML=`<div class="live-all-sections"><section class="live-comp-section">
       <h3 class="live-comp-heading">${opts.logo?`<img src="${escape(opts.logo)}" alt="">`:''}
       <span class="live-comp-title-link">${escape(opts.label)}</span><small>${escape(opts.round)}</small></h3>
-      <div class="live-match-grid">${markup}</div></section></div>`;
+      <div class="live-match-grid"${opts.groups?' style="gap:0!important"':''}>${markup}</div></section></div>`;
    document.body.appendChild(stage);
    try{
      await Promise.all([...stage.querySelectorAll('img')].map(img=>img.complete?Promise.resolve():new Promise(resolve=>{
