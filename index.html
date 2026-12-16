@@ -5621,7 +5621,7 @@ function parseLiveFixtures(blocks){
    const a=String(row[0]||'').trim();
    const b=String(row[width-1]||'').trim();
    if(a&&b&&liveKey(a)!==liveKey(b)){
-    result.push({comp:c.id,a,b});found++;
+    result.push({comp:c.id,a,b,...(c.id==='ecl'?{group:String.fromCharCode(65+Math.floor(i/2))}:{})});found++;
    }
   }
   probes.push(c.id+': '+found+'/'+rows.length+' fixtures, first='+JSON.stringify([rows[0]?.[0]||'',rows[0]?.[width-1]||'']));
@@ -5698,12 +5698,18 @@ function renderLiveCentre(){
   if(!fixtures.length)return '';
   const theme=liveCompetitionTheme(c.id);
   const round=liveRoundLabels[c.id]||'';
+  const grid=items=>`<div class="live-match-grid">${items.map(liveMatchHtml).join('')}</div>`;
+  const grouped=c.id==='ecl'&&/^(?:match\s*day|md)\s*[123]\b/i.test(round.trim());
+  const fixtureHtml=grouped?['A','B','C'].map(group=>{
+   const items=fixtures.filter(f=>f.group===group);
+   return items.length?`<h4 class="live-ecl-group-heading" style="margin:12px 0 6px;font-size:15px;font-weight:800;text-align:left">GROUP ${group}</h4>${grid(items)}`:'';
+  }).join(''):grid(fixtures);
   return `<section class="live-comp-section" id="live-comp-${c.id}">
    <h3 class="live-comp-heading">
     ${logos[c.id]?`<img src="${logos[c.id]}" alt="" onerror="this.style.display='none'">`:''}
     <a class="live-comp-title-link" href="#${c.id}" onclick="goToDivision(DIVISIONS.find(d=>d.id==='${c.id}'));return false;" title="Open ${liveEscape(c.label)} page">${liveEscape(c.label)}</a>${round?`<small>${liveEscape(round)}</small>`:''}
     <a class="live-comp-table-link" href="#${c.id}" onclick="goToDivision(DIVISIONS.find(d=>d.id==='${c.id}'));return false;" title="View ${liveEscape(c.label)} league page">${c.id==='facup'||c.id==='ecl'?'View Competition':'View League Table'} ↗</a>
-   </h3><div class="live-match-grid">${fixtures.map(liveMatchHtml).join('')}</div></section>`;
+   </h3>${fixtureHtml}</section>`;
  }).join('');
  el.innerHTML=`${myTeamScoresHtml(active)}<div class="live-controls"><span class="live-current-gw">Gameweek ${liveEscape(week)}</span><input id="liveTeamSearch" type="search" placeholder="Search your team across all competitions…" aria-label="Search team matchups" value="${liveEscape(liveTeamSearch)}" autocomplete="off"></div>
  <div class="live-jump-row"><label for="liveJumpTo">Jump to</label><select id="liveJumpTo" aria-label="Jump to competition"><option value="">Select competition…</option>${active.map(c=>`<option value="${c.id}">${liveEscape(c.label)}</option>`).join('')}</select><label for="liveExportSelect">Export image</label><select id="liveExportSelect" aria-label="Choose competitions to export"><option value="all">All active competitions</option>${active.map(c=>`<option value="${c.id}">${liveEscape(c.label)}</option>`).join('')}</select><button type="button" id="liveExportImage" class="live-export-btn">Download PNG ↓</button></div>
