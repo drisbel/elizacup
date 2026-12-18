@@ -2414,6 +2414,24 @@ td.next-opp, td.next-opp a, .standings td.next-opp, .standings td.next-opp a{col
 .live-pitch-grid .club-squad-cap{width:15px;height:15px;font-size:8px;top:auto;bottom:0;right:0;border-width:1px;box-shadow:0 1px 3px #0005}
 
 
+
+/* Anonymous season trade and boost usage */
+.trade-usage{min-width:0;width:100%;color:var(--ink)}
+.trade-usage .usage-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.trade-usage .usage-panel{min-width:0;border:1px solid var(--line-light);background:#fff;border-radius:8px;padding:16px}
+.trade-usage .usage-panel h3{font:800 19px Barlow,sans-serif;margin:0 0 12px}
+.trade-usage .usage-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.trade-usage .usage-card{background:#f6f3eb;border-radius:5px;padding:10px 8px;text-align:center;min-width:0}
+.trade-usage .usage-card strong{display:block;font:800 25px Barlow,sans-serif;line-height:1.1;font-variant-numeric:tabular-nums}
+.trade-usage .usage-card span{font:600 12px Barlow,sans-serif}
+.trade-usage .usage-row{display:grid;grid-template-columns:36px minmax(0,1fr) 32px 57px;gap:8px;align-items:center;padding:5px 0;font:600 13px Barlow,sans-serif;font-variant-numeric:tabular-nums}
+.trade-usage .usage-row>span:last-child,.trade-usage .usage-row>strong{text-align:right}
+.trade-usage .usage-track{height:14px;background:#edece6;border-radius:3px;overflow:hidden}
+.trade-usage .usage-fill{height:100%;background:#ba912d;border-radius:3px;display:block}
+.trade-usage .usage-boosts .usage-fill{background:#28765c}
+.trade-usage .usage-note{font:13px Barlow,sans-serif;margin:8px 0 14px;line-height:1.4}
+@media(max-width:700px){.trade-usage .usage-grid{grid-template-columns:1fr}.trade-usage .usage-panel{padding:12px}.trade-usage .usage-row{gap:6px}}
+
 .ownership-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:12px 0}
 .ownership-controls label{font-size:12px;font-weight:700;display:flex;align-items:center;gap:8px}
 .ownership-controls select{padding:8px;border:1px solid var(--line-light);border-radius:5px;background:white}
@@ -9922,6 +9940,7 @@ function renderStatsPage(){
   const toggleEl = document.getElementById('statsViewToggle');
   toggleEl.innerHTML = `
     <button class="round-tab${statsActiveTab==='ownership'?' active':''}" data-tab="ownership">Player Ownership</button>
+    <button class="round-tab${statsActiveTab==='tradeusage'?' active':''}" data-tab="tradeusage">Trades &amp; Boosts</button>
     <button class="round-tab${statsActiveTab==='streaks'?' active':''}" data-tab="streaks">Streaks</button>
     <button class="round-tab${statsActiveTab==='allroddy'?' active':''}" data-tab="allroddy">All-Time Roddy</button>
     <button class="round-tab${statsActiveTab==='divisionstats'?' active':''}" data-tab="divisionstats">Division Statistics</button>
@@ -9936,6 +9955,12 @@ function renderStatsPage(){
     });
   });
 
+  if(statsActiveTab === "tradeusage"){
+    document.getElementById('statsHeading').textContent="Trades & Boosts";
+    document.getElementById('statsSubheading').textContent="Anonymous season usage across Eliza Cup teams";
+    loadTradeUsageTab();
+    return;
+  }
   if(statsActiveTab === "allroddy"){document.getElementById("statsHeading").textContent="All-Time Roddy";document.getElementById("statsSubheading").textContent="Historical Roddy points by season";loadAllTimeRoddyTab();return;}
   if(statsActiveTab === "divisionstats"){
     document.getElementById("statsHeading").textContent="Division Statistics";
@@ -10022,6 +10047,97 @@ function ownershipSelectHtml(id,value,includeCurrent=true,includeAll=false){retu
 function ownershipPoints(p){const n=Number(String(p?.points??'').replace(/,/g,''));return Number.isFinite(n)?n:0;}
 function ownershipTeamHistory(name){return ownershipAllWeeks().filter(t=>liveKey(t.name)===liveKey(name)||liveKey(t.fantasy)===liveKey(name)).sort((a,b)=>ownershipGw(a)-ownershipGw(b));}
 function ownershipChange(before,after){const a=new Map((before?.players||[]).map(p=>[liveKey(p.name),p]));const b=new Map((after?.players||[]).map(p=>[liveKey(p.name),p]));return {ins:[...b].filter(([k])=>!a.has(k)).map(([,p])=>p),outs:[...a].filter(([k])=>!b.has(k)).map(([,p])=>p)};}
+
+/* Anonymous trade usage: compare complete 15-player snapshots for consecutive GWs. */
+let tradeUsageDivision='all',tradeUsageWeek=0,tradeUsageRequest=0;
+function tradeUsageSummarise(records,roster,week){
+ const byTeam=new Map();
+ for(const t of records){
+  const key=liveKey(t.name),gw=ownershipGw(t);
+  if(!key||gw<1||gw>week)continue;
+  if(!byTeam.has(key))byTeam.set(key,new Map());
+  byTeam.get(key).set(gw,t);
+ }
+ const results=[];
+ for(const r of roster){
+  const rounds=byTeam.get(liveKey(r.team));
+  if(!rounds)continue;
+  let complete=true,trades=0,boosts=0,previous=null;
+  for(let gw=1;gw<=week;gw++){
+   const t=rounds.get(gw);
+   const ids=new Set((t?.players||[]).map(p=>liveKey(p.name)).filter(Boolean));
+   if(!t||ids.size!==15){complete=false;break;}
+   if(previous)trades+=[...ids].filter(p=>!previous.has(p)).length;
+   if(['tb','transferboost'].includes(String(t.chip||'').toLowerCase().replace(/[^a-z0-9]/g,'')))boosts++;
+   previous=ids;
+  }
+  if(complete)results.push({division:ownershipDivisionId(r.division),trades,boosts});
+ }
+ return results;
+}
+function tradeUsageDistribution(values){
+ const sorted=[...values].sort((a,b)=>a-b),n=sorted.length,total=sorted.reduce((a,b)=>a+b,0);
+ const counts=new Map();
+ for(const v of sorted)counts.set(v,(counts.get(v)||0)+1);
+ return {n,total,average:n?total/n:0,median:n?(sorted[Math.floor((n-1)/2)]+sorted[Math.floor(n/2)])/2:0,max:sorted[n-1]||0,counts};
+}
+async function loadTradeUsageTab(){
+ const request=++tradeUsageRequest,el=document.getElementById('statsContainer');
+ el.className='trade-usage';el.innerHTML='<p class="state-msg">Loading trade and boost usage…</p>';
+ try{
+  const [history,currentRes,roddyRes]=await Promise.all([
+   ensureOwnershipHistory(),
+   cachedFetch(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(LIVE_EXPORT_SHEET)}&cachebust=${Date.now()}`),
+   cachedFetch(csvUrlFor(DIVISIONS.find(d=>d.id==='roddy')))
+  ]);
+  if(request!==tradeUsageRequest||statsActiveTab!=='tradeusage')return;
+  if(!history.length||!roddyRes.ok)throw Error('Squad history or team list unavailable.');
+  const current=currentRes.ok?parseLiveExport(Papa.parse(await currentRes.text(),{skipEmptyLines:false}).data):[];
+  parseRoddy(Papa.parse(await roddyRes.text(),{skipEmptyLines:false}).data);
+  if(request!==tradeUsageRequest||statsActiveTab!=='tradeusage')return;
+  const roster=[...new Map(roddyEntries.map(r=>[liveKey(r.team),r])).values()];
+  if(!roster.length)throw Error('No Eliza Cup teams found.');
+  // Prefer the current export for the same gameweek when it has a complete squad.
+  const records=new Map();
+  for(const t of [...history,...current]){
+   const key=ownershipRecordKey(t);
+   if(!key||new Set((t.players||[]).map(p=>liveKey(p.name)).filter(Boolean)).size!==15)continue;
+   records.set(key,t);
+  }
+  const snapshots=[...records.values()];
+  const weeks=[...new Set(snapshots.map(ownershipGw).filter(Boolean))].sort((a,b)=>b-a);
+  if(!weeks.length)throw Error('No complete squad snapshots found.');
+  if(!weeks.includes(tradeUsageWeek))tradeUsageWeek=weeks[0];
+  const divisions=OWNERSHIP_DIVISIONS.filter(([id])=>id==='all'||roster.some(r=>ownershipDivisionId(r.division)===id));
+  if(!divisions.some(([id])=>id===tradeUsageDivision))tradeUsageDivision='all';
+  const draw=()=>{
+   if(request!==tradeUsageRequest||statsActiveTab!=='tradeusage')return;
+   const population=roster.filter(r=>tradeUsageDivision==='all'||ownershipDivisionId(r.division)===tradeUsageDivision);
+   const rows=tradeUsageSummarise(snapshots,population,tradeUsageWeek);
+   const fmt=n=>Number(n).toLocaleString('en-AU',{maximumFractionDigits:1,minimumFractionDigits:0});
+   const panel=(title,values,boost)=>{
+    const d=tradeUsageDistribution(values);
+    const card=(label,v)=>`<div class="usage-card"><strong>${fmt(v)}</strong><span>${label}</span></div>`;
+    const maxCount=Math.max(1,...d.counts.values());
+    const counts=Array.from({length:Math.max(boost?5:0,d.max)+1},(_,v)=>[v,d.counts.get(v)||0]);
+    return `<section class="usage-panel${boost?' usage-boosts':''}"><h3>${title}</h3><div class="usage-cards">${card('Total used',d.total)}${card('Average per team',d.average)}${card('Median per team',d.median)}${card('Most used',d.max)}</div><div class="usage-row" style="font-weight:800"><span>Used</span><span></span><span>Teams</span><span style="text-align:right">%</span></div>${counts.map(([v,n])=>`<div class="usage-row"><span>${v}</span><div class="usage-track" aria-hidden="true"><span class="usage-fill" style="width:${100*n/maxCount}%"></span></div><strong>${n}</strong><span>${(100*n/d.n).toFixed(1)}%</span></div>`).join('')}</section>`;
+   };
+   el.innerHTML=`<div class="ownership-controls"><label>Division <select id="tradeUsageDivision">${divisions.map(([id,label])=>`<option value="${id}"${id===tradeUsageDivision?' selected':''}>${label}</option>`).join('')}</select></label><label>Through gameweek <select id="tradeUsageWeek">${weeks.map(w=>`<option value="${w}"${w===tradeUsageWeek?' selected':''}>GW ${w}</option>`).join('')}</select></label></div>
+   <p class="usage-note"><strong>${rows.length} of ${population.length} teams</strong> · GW 1–${tradeUsageWeek}${rows.length<population.length?' · Teams with missing squad snapshots excluded.':''}</p>
+   ${rows.length?`<div class="usage-grid">${panel('Trades Used',rows.map(r=>r.trades),false)}${panel('Transfer Boosts Used',rows.map(r=>r.boosts),true)}</div>`:'<p class="state-msg">No teams have complete squad history for this period.</p>'}
+   <p class="usage-note">Trades count players added between consecutive gameweek squads (GW 1 is the starting squad); boosts count recorded Transfer Boost chips. Trades made and reversed between snapshots are not visible.</p>`;
+   el.querySelector('#tradeUsageDivision').onchange=e=>{tradeUsageDivision=e.target.value;draw();};
+   el.querySelector('#tradeUsageWeek').onchange=e=>{tradeUsageWeek=Number(e.target.value);draw();};
+  };
+  draw();
+ }catch(err){
+  if(request!==tradeUsageRequest||statsActiveTab!=='tradeusage')return;
+  el.innerHTML='<p class="state-msg error">Unable to load trade and boost usage.</p><button type="button" class="btn" id="tradeUsageRetry">Try again</button>';
+  el.querySelector('#tradeUsageRetry').onclick=loadTradeUsageTab;
+  console.warn('Trade usage unavailable',err);
+ }
+}
+
 function ownershipTransfersHtml(teams){const gw=Math.max(0,...teams.map(ownershipGw));teams=teams.filter(t=>ownershipGw(t)===gw);const previous=ownershipAllWeeks().filter(t=>ownershipGw(t)===gw-1);if(!gw||!previous.length)return '<p class="state-msg">Transfer comparisons become available when consecutive gameweeks are archived.</p>';
  const old=new Map(previous.map(t=>[liveKey(t.name),t]));const ins=new Map(),outs=new Map();for(const t of teams){const prev=old.get(liveKey(t.name));if(!prev)continue;const change=ownershipChange(prev,t);for(const [arr,map] of [[change.ins,ins],[change.outs,outs]])for(const p of arr){const k=liveKey(p.name),r=map.get(k)||{name:p.name,club:p.club,n:0};r.n++;map.set(k,r);}}
  const table=(map,title)=>`<div class="ownership-table-wrap"><h3>${title}</h3><table class="ownership-table ownership-transfer-ranking"><colgroup><col style="width:48%"><col style="width:34%"><col style="width:18%"></colgroup><thead><tr><th>Player</th><th>Club</th><th>Managers</th></tr></thead><tbody>${[...map.values()].sort((a,b)=>b.n-a.n).map(p=>`<tr><td><button type="button" class="ownership-player-link" data-owner-player="${liveEscape(liveKey(p.name))}">${liveEscape(p.name)}</button></td><td>${ownershipClubLogo(p.club)} ${liveEscape(p.club)}</td><td>${p.n}</td></tr>`).join('')||'<tr><td colspan="3">No changes</td></tr>'}</tbody></table></div>`;
@@ -10294,6 +10410,7 @@ async function loadPlayerOwnershipTab(){
   const divisions=new Map(roddyEntries.map(e=>[liveKey(e.team),ownershipDivisionId(e.division)]));
   ownershipTeams=teams.map(t=>({...t,division:divisions.get(liveKey(t.name))||divisions.get(liveKey(t.fantasy))||''}));
   await Promise.all([ensureOwnershipHistory(),loadOwnershipFullPlayerStats()]);
+  if(statsActiveTab !== 'ownership') return;
   renderPlayerOwnershipTab();
   if(ownershipCategory==="lookup"&&ownershipSelectedPlayer)requestAnimationFrame(()=>document.getElementById("ownershipInlineProfile")?.scrollIntoView({block:"start"}));
  }catch(err){
