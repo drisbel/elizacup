@@ -10119,7 +10119,7 @@ async function loadTradeUsageTab(){
     const d=tradeUsageDistribution(values);
     const card=(label,v)=>`<div class="usage-card"><strong>${fmt(v)}</strong><span>${label}</span></div>`;
     const maxCount=Math.max(1,...d.counts.values());
-    const counts=Array.from({length:Math.max(boost?5:0,d.max)+1},(_,v)=>[v,d.counts.get(v)||0]);
+    const counts=Array.from({length:Math.max(boost?5:0,d.max)+1},(_,v)=>[v,d.counts.get(v)||0]).reverse();
     return `<section class="usage-panel${boost?' usage-boosts':''}"><h3>${title}</h3><div class="usage-cards">${card('Total used',d.total)}${card('Average per team',d.average)}${card('Median per team',d.median)}${card('Most used',d.max)}</div><div class="usage-row" style="font-weight:800"><span>Used</span><span></span><span>Teams</span><span style="text-align:right">%</span></div>${counts.map(([v,n])=>`<div class="usage-row"><span>${v}</span><div class="usage-track" aria-hidden="true"><span class="usage-fill" style="width:${100*n/maxCount}%"></span></div><strong>${n}</strong><span>${(100*n/d.n).toFixed(1)}%</span></div>`).join('')}</section>`;
    };
    el.innerHTML=`<div class="ownership-controls"><label>Division <select id="tradeUsageDivision">${divisions.map(([id,label])=>`<option value="${id}"${id===tradeUsageDivision?' selected':''}>${label}</option>`).join('')}</select></label><label>Through gameweek <select id="tradeUsageWeek">${weeks.map(w=>`<option value="${w}"${w===tradeUsageWeek?' selected':''}>GW ${w}</option>`).join('')}</select></label></div>
