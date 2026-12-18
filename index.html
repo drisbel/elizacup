@@ -10125,7 +10125,7 @@ async function loadTradeUsageTab(){
    el.innerHTML=`<div class="ownership-controls"><label>Division <select id="tradeUsageDivision">${divisions.map(([id,label])=>`<option value="${id}"${id===tradeUsageDivision?' selected':''}>${label}</option>`).join('')}</select></label><label>Through gameweek <select id="tradeUsageWeek">${weeks.map(w=>`<option value="${w}"${w===tradeUsageWeek?' selected':''}>GW ${w}</option>`).join('')}</select></label></div>
    <p class="usage-note"><strong>${rows.length} of ${population.length} teams</strong> · GW 1–${tradeUsageWeek}${rows.length<population.length?' · Teams with missing squad snapshots excluded.':''}</p>
    ${rows.length?`<div class="usage-grid">${panel('Trades Used',rows.map(r=>r.trades),false)}${panel('Transfer Boosts Used',rows.map(r=>r.boosts),true)}</div>`:'<p class="state-msg">No teams have complete squad history for this period.</p>'}
-   <p class="usage-note">Trades count players added between consecutive gameweek squads (GW 1 is the starting squad); boosts count recorded Transfer Boost chips. Trades made and reversed between snapshots are not visible.</p>`;
+   `;
    el.querySelector('#tradeUsageDivision').onchange=e=>{tradeUsageDivision=e.target.value;draw();};
    el.querySelector('#tradeUsageWeek').onchange=e=>{tradeUsageWeek=Number(e.target.value);draw();};
   };
