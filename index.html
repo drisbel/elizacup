@@ -6094,10 +6094,12 @@ async function load(){
   if(currentDivision.type === "ecl"){
     document.getElementById('eclContainer').innerHTML = "Loading group tables…";
     document.getElementById('eclContainer').className = "state-msg";
+    let phase = "loading ECL data";
     try{
       const res = await cachedFetch(csvUrlFor(currentDivision));
       if(!res.ok) throw new Error("HTTP " + res.status);
       const csvText = await res.text();
+      phase = "processing ECL data";
       const parsed = Papa.parse(csvText, {skipEmptyLines:false});
       const rows = parsed.data;
 
@@ -6106,6 +6108,7 @@ async function load(){
       parseECLQualifiers(rows);
       parseECLFixtures(rows);
       parseECLKnockout(rows);
+      phase = "rendering the ECL page";
       renderECL();
 
       document.getElementById('debugOut').textContent =
@@ -6123,11 +6126,13 @@ async function load(){
 
       setStatus("Live — updated " + new Date().toLocaleString());
     }catch(err){
-      console.error(err);
-      setStatus("Couldn't reach the sheet (" + err.message + ")", false);
+      console.error("ECL error while " + phase, err);
+      const message = err instanceof Error ? err.message : String(err);
+      setStatus("Error while " + phase + " (" + liveEscape(message) + ")", false);
       document.getElementById('eclContainer').className = "state-msg error";
-      document.getElementById('eclContainer').innerHTML =
-        "Couldn't load live data. Make sure the sheet is shared as \"Anyone with the link can view\", then hit Refresh.";
+      document.getElementById('eclContainer').textContent =
+        "Couldn't display ECL: error while " + phase + ". Please try Refresh.";
+      document.getElementById('debugOut').textContent = "ECL error while " + phase + ": " + message;
     }
     return;
   }
@@ -8139,7 +8144,7 @@ function eclFixturesHtml(){
   matchdays.forEach(md=>{
     const mdFixtures = eclFixtures.filter(f=>f.matchday===md);
     html += `<div style="margin-top:16px;" data-h2h-round="${md}">
-      <div style="font-family:'Barlow Condensed',sans-serif;font-size:15px;color:var(--ink);margin-bottom:8px;letter-spacing:0.05em;">${md} <button type="button" class="social-export-download" onclick="elizaExportCompetitionFixtures(\'ecl\',this.dataset.round)" data-round="${esc(md)}">EXPORT\'</button></div>`;
+      <div style="font-family:'Barlow Condensed',sans-serif;font-size:15px;color:var(--ink);margin-bottom:8px;letter-spacing:0.05em;">${md} <button type="button" class="social-export-download" onclick="elizaExportCompetitionFixtures(\'ecl\',this.dataset.round)" data-round="${liveEscape(md)}">EXPORT\'</button></div>`;
     ["A","B","C"].forEach(groupLetter=>{
       const groupFixtures = mdFixtures.filter(f => (f.group||"").toUpperCase() === groupLetter);
       if(groupFixtures.length === 0) return;
@@ -8253,7 +8258,7 @@ function eclKnockoutHtml(){
     </div>`;
   eclKnockoutRounds.forEach(round=>{
     html += `<div style="margin-top:16px;">
-      <div style="font-family:'Barlow Condensed',sans-serif;font-size:15px;color:var(--ink);margin-bottom:8px;letter-spacing:0.05em;">${round.name} <button type="button" class="social-export-download" onclick="elizaExportCompetitionFixtures(\'ecl\',this.dataset.round)" data-round="${esc(round.name)}">EXPORT\'</button></div>
+      <div style="font-family:'Barlow Condensed',sans-serif;font-size:15px;color:var(--ink);margin-bottom:8px;letter-spacing:0.05em;">${round.name} <button type="button" class="social-export-download" onclick="elizaExportCompetitionFixtures(\'ecl\',this.dataset.round)" data-round="${liveEscape(round.name)}">EXPORT\'</button></div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">`;
     round.fixtures.forEach(f=>{ html += `<details class="competition-h2h-match" data-h2h-round="${round.name}" data-names='${JSON.stringify([f.home,f.away]).replace(/'/g,"&#39;")}'><summary>${eclFixtureCardHtml(f)}</summary><div class="division-h2h-unavailable">Loading historical lineups…</div></details>`; });
     html += `</div></div>`;
