@@ -8338,7 +8338,47 @@ function renderECL(){
   container.className = "";
   container.innerHTML = eclGroups.map(eclGroupTableHtml).join("") + eclQualifiersTableHtml() + eclFixturesHtml() + eclKnockoutHtml();
   document.getElementById('eclUpdated').textContent = eclGroups.length + " groups";
-  hydrateCompetitionH2H();
+  hydrateEclHistoricalH2H(container);
+}
+
+// ECL fixture round labels differ from the Calendar's gameweek labels.
+function eclCalendarRoundKey(value){
+  const key = String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const matchday = key.match(/^(?:MD|MATCHDAY)(\d+)$/);
+  if(matchday) return 'MD' + matchday[1];
+  if(/^(?:QF|QFINALS?|QUARTERFINALS?)$/.test(key)) return 'QF';
+  if(/^(?:SF|SFINALS?|SEMIFINALS?)$/.test(key)) return 'SF';
+  if(/^FINALS?$/.test(key)) return 'F';
+  return '';
+}
+
+async function hydrateEclHistoricalH2H(container){
+  const fixtures = [...container.querySelectorAll('.competition-h2h-match')];
+  if(!fixtures.length) return;
+  const unavailable = (el, message) => {
+    const detail = el.querySelector('.division-h2h-detail,.division-h2h-unavailable');
+    if(detail) detail.textContent = message;
+  };
+  try{
+    const calendar = DIVISIONS.find(d => d.id === 'calendar');
+    const [response] = await Promise.all([cachedFetch(csvUrlFor(calendar)), ensureOwnershipHistory()]);
+    if(!response.ok) throw new Error('Calendar HTTP ' + response.status);
+    parseCalendar(Papa.parse(await response.text(), {skipEmptyLines:false}).data);
+    for(const el of fixtures){
+      if(!el.isConnected) continue;
+      const key = eclCalendarRoundKey(el.dataset.h2hRound);
+      const matches = key ? calendarRounds.filter(r => eclCalendarRoundKey(r.ecl) === key) : [];
+      if(matches.length !== 1){ unavailable(el, 'Historical lineups unavailable: ECL gameweek could not be matched in the Calendar.'); continue; }
+      let pair;
+      try{ pair = JSON.parse(el.dataset.names); }catch(err){ unavailable(el, 'Lineups unavailable for this fixture.'); continue; }
+      const [home, away] = pair;
+      const detail = el.querySelector('.division-h2h-detail,.division-h2h-unavailable');
+      if(detail) detail.outerHTML = divisionHistoricalH2H({home, away}, matches[0].round);
+    }
+  }catch(err){
+    console.warn('ECL historical lineups unavailable', err);
+    fixtures.forEach(el => unavailable(el, 'Historical lineups are temporarily unavailable.'));
+  }
 }
 
 // ---------- Hall of Fame / Honour Roll ----------
