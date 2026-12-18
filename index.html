@@ -3808,6 +3808,13 @@ table.standings.compact.history-table tbody td:nth-child(2){text-align:left!impo
 .stats-overview-link{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 0;border:0;border-top:1px solid #8884;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}
 .stats-overview-link span{color:#b38b27;font-size:20px}
 @media(max-width:650px){.stats-overview-grid{grid-template-columns:1fr}.stats-overview-card p{min-height:0}#statsViewToggle .round-tab{font-size:12px;padding:7px 9px}}
+</style><style>
+.stats-highlights{margin-bottom:18px}.stats-highlights h3{margin:0 0 10px}.stats-highlights h3 small{font-size:12px;font-weight:400;opacity:.7}.stats-highlight-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.stats-highlight-card{border:1px solid #8885;border-top:3px solid #e5bc51;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:5px;min-width:0}.stats-highlight-card strong{font-size:24px}.stats-highlight-card span{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#statsContainer :is(.ownership-controls,.ownership-filter-row,.club-alt-controls,.ownership-trades-week-toolbar){gap:10px;align-items:center;flex-wrap:wrap}
+#statsContainer :is(.ownership-controls,.club-alt-controls,.ownership-trades-week-toolbar) select{min-height:34px;max-width:100%}
+#statsContainer :is(.ownership-table,.opponent-luck-table) th{font-size:12px;vertical-align:middle}
+#statsContainer :is(.ownership-ranking-team-logo,.table-team-logo,.ownership-club-logo){object-fit:contain;object-position:center}
+@media(max-width:650px){.stats-highlight-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#statsViewToggle .stats-category-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#statsViewToggle .stats-subcategory-row{display:flex;flex-wrap:wrap}#statsViewToggle .round-tab{white-space:normal;min-height:34px}#statsContainer .ownership-categories{display:flex;flex-wrap:wrap;gap:4px}#statsContainer .ownership-filter-row{display:flex;flex-wrap:wrap}#statsContainer .ownership-filter-row label{min-width:0;max-width:100%}}
 </style></head>
 <body>
 
@@ -9791,7 +9798,9 @@ function findLosingStreaks(matchLogRows, latestRoundByComp){
 // ---------- Statistics page: view toggle (Streaks / Match Log) ----------
 // Same round-tabs toggle pattern as the About page — one content mount point
 // (#statsContainer) that each tab's loader takes over entirely.
-let statsActiveTab = 'overview'; // default statistics view
+function statsSaved(key,fallback){try{return localStorage.getItem('eliza.stats.'+key)||fallback;}catch(e){return fallback;}}
+function statsSave(key,value){try{localStorage.setItem('eliza.stats.'+key,String(value));}catch(e){}}
+let statsActiveTab = statsSaved('tab','overview'); // default statistics view
 
 let allRoddySelected=new Set(['22/23','23/24','24/25','25/26','26/27']),allRoddySort='pos',allRoddyDir=1;
 async function loadAllTimeRoddyTab(){
@@ -9956,17 +9965,21 @@ function renderStatsPage(){
     {label:'Competitions',tabs:[['divisionstats','Division Statistics'],['alternative','Alternative Fixtures'],['streaks','Streaks']]},
     {label:'History & Records',tabs:[['allroddy','All-Time Roddy'],['matchlog','Match Log'],['records','Records']]}
   ];
+  if(!groups.some(g=>g.tabs.some(t=>t[0]===statsActiveTab)))statsActiveTab='overview';
+  statsSave('tab',statsActiveTab);
   const group=groups.find(g=>g.tabs.some(t=>t[0]===statsActiveTab))||groups[0];
+  statsSave('group.'+group.label,statsActiveTab);
   toggleEl.style.display='block';
-  toggleEl.innerHTML='<div class="stats-category-row">'+groups.map(g=>'<button class="round-tab'+(g===group?' active':'')+'" data-tab="'+g.tabs[0][0]+'">'+g.label+'</button>').join('')+'</div>'+(group.tabs.length>1?'<div class="stats-subcategory-row">'+group.tabs.map(t=>'<button class="round-tab'+(t[0]===statsActiveTab?' active':'')+'" data-tab="'+t[0]+'">'+t[1]+'</button>').join('')+'</div>':'');
+  toggleEl.innerHTML='<div class="stats-category-row">'+groups.map(g=>'<button class="round-tab'+(g===group?' active':'')+'" data-tab="'+(g.tabs.some(t=>t[0]===statsSaved('group.'+g.label,''))?statsSaved('group.'+g.label,''):g.tabs[0][0])+'">'+g.label+'</button>').join('')+'</div>'+(group.tabs.length>1?'<div class="stats-subcategory-row">'+group.tabs.map(t=>'<button class="round-tab'+(t[0]===statsActiveTab?' active':'')+'" data-tab="'+t[0]+'">'+t[1]+'</button>').join('')+'</div>':'');
   toggleEl.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{statsActiveTab=btn.dataset.tab;renderStatsPage();});
   if(statsActiveTab==='overview'){
     document.getElementById('statsHeading').textContent='Statistics';
     document.getElementById('statsSubheading').textContent='Explore Eliza Cup statistics';
     const el=document.getElementById('statsContainer');
     el.className='stats-overview';
-    el.innerHTML='<div class="stats-overview-grid">'+groups.slice(1).map((g,i)=>'<section class="stats-overview-card"><h3>'+g.label+'</h3><p>'+['Squad ownership, transfers and boost usage','Division performance, fixtures and streaks','Historical results, records and Roddy points'][i]+'</p>'+g.tabs.map(t=>'<button class="stats-overview-link" data-stat="'+t[0]+'">'+t[1]+' <span>›</span></button>').join('')+'</section>').join('')+'</div>';
+    el.innerHTML='<div id="statsHighlights" class="stats-highlights"><p>Loading latest gameweek highlights…</p></div><div class="stats-overview-grid">'+groups.slice(1).map((g,i)=>'<section class="stats-overview-card"><h3>'+g.label+'</h3><p>'+['Squad ownership, transfers and boost usage','Division performance, fixtures and streaks','Historical results, records and Roddy points'][i]+'</p>'+g.tabs.map(t=>'<button class="stats-overview-link" data-stat="'+t[0]+'">'+t[1]+' <span>›</span></button>').join('')+'</section>').join('')+'</div>';
     el.querySelectorAll('[data-stat]').forEach(btn=>btn.onclick=()=>{statsActiveTab=btn.dataset.stat;renderStatsPage();});
+    loadStatsHighlights();
     return;
   }
 
@@ -9996,7 +10009,7 @@ function renderStatsPage(){
     loadPlayerOwnershipTab();return;
   }
   if(statsActiveTab === "ownership"){
-    if(["transfers","tradesweek"].includes(ownershipCategory))ownershipCategory="owned";
+    ownershipCategory=statsSaved('ownershipCategory','owned');if(!['owned','lookup','captained','template','captainbench','records'].includes(ownershipCategory))ownershipCategory='owned';
     document.getElementById('statsHeading').textContent = "Player Ownership";
     document.getElementById('statsSubheading').textContent = "";
     loadPlayerOwnershipTab();
@@ -10023,11 +10036,30 @@ function renderStatsPage(){
 }
 
 
+async function loadStatsHighlights(){
+ const mount=document.getElementById('statsHighlights');
+ try{
+ const [res,roddy]=await Promise.all([cachedFetch(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(LIVE_EXPORT_SHEET)}&cachebust=${Date.now()}`),cachedFetch(csvUrlFor(DIVISIONS.find(d=>d.id==='roddy')))]);
+ if(!res.ok)throw Error('Squads unavailable');
+ if(roddy.ok)parseRoddy(Papa.parse(await roddy.text(),{skipEmptyLines:false}).data);
+ ownershipTeams=parseLiveExport(Papa.parse(await res.text(),{skipEmptyLines:false}).data).map(t=>({...t,division:ownershipDivisionId(roddyEntries.find(e=>liveKey(e.team)===liveKey(t.name))?.division)}));
+ await Promise.all([ensureOwnershipHistory(),loadOwnershipFullPlayerStats()]);
+ if(!mount.isConnected||statsActiveTab!=='overview')return;
+ const gw=Math.max(0,...ownershipHistorical().map(ownershipGw));
+ const teams=ownershipHistorical().filter(t=>ownershipGw(t)===gw);
+ if(!teams.length)throw Error('No archived gameweek');
+ const captain=teams.map(t=>({team:t.name,points:ownershipWeeklyScores(t).captain})).sort((a,b)=>b.points-a.points)[0];
+ const trade=ownershipTradeWeekRows().filter(t=>t.gw===gw&&t.points>0).sort((a,b)=>b.points-a.points)[0];
+ const bench=teams.map(t=>({team:t.name,points:ownershipWeeklyScores(t).bench})).sort((a,b)=>b.points-a.points)[0];
+ const card=(label,value,detail)=>'<div class="stats-highlight-card"><small>'+label+'</small><strong>'+liveEscape(String(value))+'</strong><span>'+liveEscape(detail||'')+'</span></div>';
+ mount.innerHTML='<h3>Gameweek '+gw+' highlights <small>· Archived squads</small></h3><div class="stats-highlight-grid">'+card('Teams recorded',teams.length,'')+card('Biggest captain haul',captain.points+' pts',captain.team)+card('Best transfer',trade?'+'+trade.points+' pts':'—',trade?.team)+card('Most bench points',bench.points+' pts',bench.team)+'</div>';
+ }catch(e){if(mount?.isConnected)mount.innerHTML='<p>Gameweek highlights are currently unavailable.</p>';}
+}
 // Current snapshot statistics: squad ownership, captains, low ownership, A-League clubs.
 let ownershipTeams=[];
 let ownershipHistoryTeams=[];
-let ownershipSelectedWeek='current';
-let ownershipStatsWeek='all';
+let ownershipSelectedWeek=statsSaved('ownershipWeek','current');
+let ownershipStatsWeek=statsSaved('ownershipStatsWeek','all');
 let ownershipProfileWeek='all';
 let ownershipChartDivision='all';
 let ownershipHistoryPromise=null;
@@ -10405,8 +10437,8 @@ function openOwnershipHistoricalSquad(name,gw){
  popup.onclick=e=>{if(e.target===popup||e.target.closest('[data-close-record]'))popup.hidden=true;};
 }
 
-let ownershipDivision='all';
-let ownershipCategory='owned';
+let ownershipDivision=statsSaved('division','all');
+let ownershipCategory=statsSaved('ownershipCategory','owned');
 let ownershipSearch='';
 let ownershipTableSearch='';
 let ownershipStatus='all';
@@ -10513,12 +10545,12 @@ function renderPlayerOwnershipTab(){
   if(ownershipSelectedPlayer)renderOwnershipInlineProfile();
  }
  el.onclick=e=>{const trade=e.target.closest('[data-trades-detail]');if(trade){ownershipOpenTradeWeekDetail(window.ownershipTradesWeekDetails?.[trade.dataset.tradesKind]?.[Number(trade.dataset.tradesDetail)]);return;}const b=e.target.closest('[data-cb-detail]');if(b){ownershipOpenCaptainBenchDetails(b.dataset.cbTeam,b.dataset.cbDetail);return;}ownershipPlayerClick(e);};
- el.querySelector('#ownershipSelectedWeek')?.addEventListener('change',e=>{ownershipSelectedWeek=e.target.value;renderPlayerOwnershipTab()});
- el.querySelector('#ownershipStatsWeek')?.addEventListener('change',e=>{ownershipStatsWeek=e.target.value;renderPlayerOwnershipTab()});
+ el.querySelector('#ownershipSelectedWeek')?.addEventListener('change',e=>{ownershipSelectedWeek=e.target.value;statsSave('ownershipWeek',ownershipSelectedWeek);renderPlayerOwnershipTab()});
+ el.querySelector('#ownershipStatsWeek')?.addEventListener('change',e=>{ownershipStatsWeek=e.target.value;statsSave('ownershipStatsWeek',ownershipStatsWeek);renderPlayerOwnershipTab()});
  el.querySelectorAll('[data-ownership-squad]').forEach(b=>b.addEventListener('click',()=>openOwnershipHistoricalSquad(b.dataset.ownershipSquad,b.dataset.ownershipGw)));
  el.querySelectorAll('[data-owner-team-profile]').forEach(b=>b.addEventListener('click',()=>goToTeam(b.dataset.ownerTeamProfile)));
- el.querySelector('#ownershipDivision')?.addEventListener('change',e=>{ownershipDivision=e.target.value;renderPlayerOwnershipTab()});
- el.querySelectorAll('[data-category]').forEach(b=>b.addEventListener('click',()=>{ownershipCategory=b.dataset.category;renderPlayerOwnershipTab()}));
+ el.querySelector('#ownershipDivision')?.addEventListener('change',e=>{ownershipDivision=e.target.value;statsSave('division',ownershipDivision);renderPlayerOwnershipTab()});
+ el.querySelectorAll('[data-category]').forEach(b=>b.addEventListener('click',()=>{ownershipCategory=b.dataset.category;statsSave('ownershipCategory',ownershipCategory);renderPlayerOwnershipTab()}));
 }
 
 function ownershipPlayerClick(event){
@@ -10528,6 +10560,7 @@ function ownershipPlayerClick(event){
  const player=ownershipPlayerCatalog().find(p=>p.key===key);
  const switchStats=statsActiveTab!=='ownership';
  statsActiveTab='ownership';
+ statsSave('ownershipCategory','lookup');
  ownershipCategory='lookup';
  ownershipSelectedPlayer=key;
  ownershipModalDivision=ownershipDivision;
