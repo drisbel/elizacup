@@ -9952,7 +9952,7 @@ function renderStatsPage(){
   const toggleEl = document.getElementById('statsViewToggle');
   const groups = [
     {label:'Overview',tabs:[['overview','Overview']]},
-    {label:'Fantasy',tabs:[['ownership','Player Ownership'],['tradeusage','Trades & Boosts']]},
+    {label:'Fantasy',tabs:[['ownership','Player Ownership'],['tradeusage','Trades & Boosts'],['tradesweek','Trades of the Week'],['transferimpact','Transfer Impact'],['transfers','Transfers']]},
     {label:'Competitions',tabs:[['divisionstats','Division Statistics'],['alternative','Alternative Fixtures'],['streaks','Streaks']]},
     {label:'History & Records',tabs:[['allroddy','All-Time Roddy'],['matchlog','Match Log'],['records','Records']]}
   ];
@@ -9989,7 +9989,14 @@ function renderStatsPage(){
     loadAlternativeFixturesTab();
     return;
   }
+  if(["tradesweek","transferimpact","transfers"].includes(statsActiveTab)){
+    ownershipCategory=statsActiveTab==="transferimpact"?"records":statsActiveTab;
+    document.getElementById("statsHeading").textContent=({tradesweek:"Trades of the Week",transferimpact:"Transfer Impact",transfers:"Transfers"})[statsActiveTab];
+    document.getElementById("statsSubheading").textContent="";
+    loadPlayerOwnershipTab();return;
+  }
   if(statsActiveTab === "ownership"){
+    if(["transfers","tradesweek"].includes(ownershipCategory))ownershipCategory="owned";
     document.getElementById('statsHeading').textContent = "Player Ownership";
     document.getElementById('statsSubheading').textContent = "";
     loadPlayerOwnershipTab();
@@ -10374,7 +10381,7 @@ function ownershipRecordsHtml(teams){
  const disasterHtml=`<div class="ownership-table-wrap ownership-gameweek-transfers"><h3>Worst Gameweek Transfers</h3><p class="ownership-extra-note">Ranks negative single-gameweek transfer impacts. Tap net points to view the players transferred.</p><table class="ownership-table"><thead><tr><th>Team</th><th>GW</th><th>Net Points</th></tr></thead><tbody>${disasterRows.map((r,i)=>`<tr${i>=10?' hidden data-record-extra="worst-gameweek"':''}><td>${teamCell(r.team)}</td><td><button type="button" class="ownership-player-link" data-ownership-squad="${liveEscape(r.team)}" data-ownership-gw="${r.gw}">${r.gw}</button></td><td>${detailButton(r,'worst')}</td></tr>`).join('')||'<tr><td colspan="3">No negative transfers yet.</td></tr>'}</tbody></table>${disasterRows.length>10?'<button type="button" data-transfer-show-more>Show more</button>':''}</div>`;
  window.ownershipTransferDetailData=transferDetailData;
  window.ownershipTransferSeasonData=transferImpact;
- return `<div class="ownership-extra-grid">${impactHtml}${weeklyHtml}${disasterHtml}${section('Transfer Regrets',regrets,'Players who scored the most points in the gameweek immediately after a team sold them. Only recorded scores above zero count.')}${section('Best Differential Picks',differentials,'Highest-scoring picks owned by no more than 10% of teams that gameweek (at least two owners are allowed). Ownership is based on that week’s recorded squads.')}</div>`;
+ return `<div class="ownership-extra-grid">${statsActiveTab==='transferimpact'?impactHtml+weeklyHtml+disasterHtml+section('Transfer Regrets',regrets,'Players who scored the most points in the gameweek immediately after a team sold them. Only recorded scores above zero count.'):section('Best Differential Picks',differentials,'Highest-scoring picks owned by no more than 10% of teams that gameweek (at least two owners are allowed). Ownership is based on that week’s recorded squads.')}</div>`;
 }
 function ownershipOpenTransferSeasonDetail(index){
  const r=window.ownershipTransferSeasonData?.[Number(index)];if(!r)return;
@@ -10425,11 +10432,11 @@ async function loadPlayerOwnershipTab(){
   const divisions=new Map(roddyEntries.map(e=>[liveKey(e.team),ownershipDivisionId(e.division)]));
   ownershipTeams=teams.map(t=>({...t,division:divisions.get(liveKey(t.name))||divisions.get(liveKey(t.fantasy))||''}));
   await Promise.all([ensureOwnershipHistory(),loadOwnershipFullPlayerStats()]);
-  if(statsActiveTab !== 'ownership') return;
+  if(!['ownership','tradesweek','transferimpact','transfers'].includes(statsActiveTab)) return;
   renderPlayerOwnershipTab();
   if(ownershipCategory==="lookup"&&ownershipSelectedPlayer)requestAnimationFrame(()=>document.getElementById("ownershipInlineProfile")?.scrollIntoView({block:"start"}));
  }catch(err){
-  if(statsActiveTab !== 'ownership') return;
+  if(!['ownership','tradesweek','transferimpact','transfers'].includes(statsActiveTab)) return;
   el.className='state-msg error';
   el.textContent='Unable to load ownership statistics: '+err.message+' ';
   const retry=document.createElement('button');
@@ -10472,7 +10479,7 @@ function renderPlayerOwnershipTab(){
  const unknown=ownershipTeams.filter(t=>!t.division).length;
  el.className='ownership-stats';
  el.innerHTML=`<div class="ownership-controls">
- <div class="ownership-categories">${[['owned','Most Owned'],['lookup','Player Profiles'],['captained','Most Captained'],['transfers','Transfers'],['tradesweek','Trades of the Week'],['template','Template Team'],['captainbench','Captain & Bench'],['records','Fun Stats & Records']].map(([id,label])=>`<button type="button" class="round-tab${id===category?' active':''}" data-category="${id}">${label}</button>`).join('')}</div>
+ <div class="ownership-categories" style="${statsActiveTab==='ownership'?'':'display:none'}">${[['owned','Most Owned'],['lookup','Player Profiles'],['captained','Most Captained'],['template','Template Team'],['captainbench','Captain & Bench'],['records','Fun Stats & Records']].map(([id,label])=>`<button type="button" class="round-tab${id===category?' active':''}" data-category="${id}">${label}</button>`).join('')}</div>
  <div class="ownership-filter-row"${category==='lookup'?' style="display:none"':''}>
  <label>Gameweek ${['transfers','tradesweek','template','captainbench','records'].includes(category)?ownershipSelectHtml('ownershipStatsWeek',ownershipStatsWeek,false,true):ownershipSelectHtml('ownershipSelectedWeek',ownershipSelectedWeek,true,false)}</label>
  <label for="ownershipDivision">Division <select id="ownershipDivision">${OWNERSHIP_DIVISIONS.map(([id,label])=>`<option value="${id}"${id===ownershipDivision?' selected':''}>${label}</option>`).join('')}</select></label>
@@ -10519,11 +10526,14 @@ function ownershipPlayerClick(event){
  if(!button)return;
  const key=button.dataset.ownerPlayer;
  const player=ownershipPlayerCatalog().find(p=>p.key===key);
+ const switchStats=statsActiveTab!=='ownership';
+ statsActiveTab='ownership';
  ownershipCategory='lookup';
  ownershipSelectedPlayer=key;
  ownershipModalDivision=ownershipDivision;
  ownershipModalStatus='all';
  ownershipSearch=player?.name||'';
+ if(switchStats){renderStatsPage();return;}
  renderPlayerOwnershipTab();
  document.getElementById('ownershipInlineProfile')?.scrollIntoView({behavior:'smooth',block:'start'});
 }
