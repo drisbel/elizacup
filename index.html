@@ -3816,7 +3816,7 @@ table.standings.compact.history-table tbody td:nth-child(2){text-align:left!impo
 #statsContainer :is(.ownership-ranking-team-logo,.table-team-logo,.ownership-club-logo){object-fit:contain;object-position:center}
 @media(max-width:650px){.stats-highlight-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#statsViewToggle .stats-category-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#statsViewToggle .stats-subcategory-row{display:flex;flex-wrap:wrap}#statsViewToggle .round-tab{white-space:normal;min-height:34px}#statsContainer .ownership-categories{display:flex;flex-wrap:wrap;gap:4px}#statsContainer .ownership-filter-row{display:flex;flex-wrap:wrap}#statsContainer .ownership-filter-row label{min-width:0;max-width:100%}}
 </style><style>.sc-ahead{background:#d7f3df;color:#176333}.sc-behind{background:#f9d8d8;color:#9c2525}.sc-match-link{display:block;font-size:11px;margin-top:4px;text-decoration:underline;color:inherit;overflow-wrap:anywhere}.sc-score-note{font-size:13px;margin:8px 0 12px}</style>
-<style>.sc-score-note{background:#ffdd00!important;color:#111!important;padding:10px 12px;border-radius:5px;font-size:13px;line-height:1.4;margin:8px 0 12px}.sc-score-note strong{font-size:14px}.sc-link-short{display:none}.sc-match-link{white-space:nowrap;font-size:11px}.sc-live-footer{display:flex;justify-content:center;align-items:center;gap:12px;padding:6px;font-size:12px}.sc-live-footer a{text-decoration:underline}.sc-live-match .live-match-name span{white-space:normal;overflow-wrap:anywhere}.sc-live-match .live-match-head{cursor:default}@media(max-width:600px){.sc-link-long{display:none}.sc-link-short{display:inline}.sc-match-link{font-size:10px;white-space:nowrap}}</style><style>.sc-live-match .live-match-head{cursor:pointer}.sc-live-match .sc-score-note{margin:8px}.sc-expand-hint{font-size:11px;opacity:.8}.sc-live-match[open] .sc-expand-hint{visibility:hidden}</style><style>#managerRadarSlot{max-width:600px;margin:16px auto}.manager-radar-chart svg{display:block;width:100%;max-width:420px;margin:auto;color:var(--ink)}#managerRadarSlot select{max-width:150px}</style></head>
+<style>.sc-score-note{background:#ffdd00!important;color:#111!important;padding:10px 12px;border-radius:5px;font-size:13px;line-height:1.4;margin:8px 0 12px}.sc-score-note strong{font-size:14px}.sc-link-short{display:none}.sc-match-link{white-space:nowrap;font-size:11px}.sc-live-footer{display:flex;justify-content:center;align-items:center;gap:12px;padding:6px;font-size:12px}.sc-live-footer a{text-decoration:underline}.sc-live-match .live-match-name span{white-space:normal;overflow-wrap:anywhere}.sc-live-match .live-match-head{cursor:default}@media(max-width:600px){.sc-link-long{display:none}.sc-link-short{display:inline}.sc-match-link{font-size:10px;white-space:nowrap}}</style><style>.sc-live-match .live-match-head{cursor:pointer}.sc-live-match .sc-score-note{margin:8px}.sc-expand-hint{font-size:11px;opacity:.8}.sc-live-match[open] .sc-expand-hint{visibility:hidden}</style><style>#managerRadarSlot{min-width:0;margin:0;width:100%}.club-performance-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;margin:16px 0}.club-performance-grid:has(> :only-child){grid-template-columns:minmax(0,1fr)}.club-performance-grid>.club-transfer-history{min-width:0;margin:0;width:100%;max-width:none}.manager-radar-chart svg{display:block;width:100%;max-width:330px;margin:auto;color:var(--ink)}@media(max-width:700px){.club-performance-grid{grid-template-columns:minmax(0,1fr)} }#managerRadarSlot select{max-width:150px}</style></head>
 <body>
 
 <!-- ---------- Top nav bar (desktop) ----------
@@ -12359,7 +12359,6 @@ function renderTeamProfile(data){
       ${overviewCardHtml("ECL", eclStatusText(eclSummary, eclMatches), "#111111")}
     </div>`;
 
-  if(roddyEntry)html+=`<div id="managerRadarSlot"></div>`;
   const fixturesHtml = divisionData && divisionData.fixtures && divisionData.fixtures.length
     ? divisionData.fixtures.map(teamProfileFixtureRow).join("")
     : `<p style="font-family:'Barlow',sans-serif;font-size:13px;">No season fixtures available.</p>`;
@@ -12367,7 +12366,7 @@ function renderTeamProfile(data){
     <div id="clubHistoricalSquadSlot">${clubSquadHtml(currentSquad)}</div>
     <section class="club-profile-fixtures"><div class="section-head"><h2 style="font-size:18px;">Season Fixtures &amp; Results</h2></div><div class="club-profile-fixture-list">${fixturesHtml}</div></section>
   </div>`;
-  html += `<div id="clubTransferHistorySlot" class="club-transfer-history"></div><div class="club-profile-history" id="clubHistoryChartSlot"></div>`;
+  html += `<div class="club-performance-grid"><div id="clubTransferHistorySlot" class="club-transfer-history"></div>${roddyEntry?'<div id="managerRadarSlot"></div>':''}</div><div class="club-profile-history" id="clubHistoryChartSlot"></div>`;
 
   // FA Cup status
   if(facupSummary && facupSummary.length){
