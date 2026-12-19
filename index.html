@@ -12269,7 +12269,7 @@ async function populateManagerRadar(teamName,currentSquad){
  const labels=['Scoring','Captaincy','Transfers','Selection','H2H'];
  const percentile=(v,i)=>{const a=metrics.map(t=>t.values[i]).filter(Number.isFinite);return Number.isFinite(v)&&a.length?100*(a.filter(x=>x<v).length+.5*a.filter(x=>x===v).length)/a.length:null;};
  const ranks=metrics.map(t=>({...t,p:t.values.map(percentile)})),own=ranks.find(t=>t.key===target.key);
- slot.innerHTML='<section class="club-history-chart"><div class="section-head"><h2>Manager Performance</h2><select aria-label="Compare performance"><option value="all">Eliza average</option><option value="division">Division average</option></select></div><div class="manager-radar-chart"></div><p class="club-history-note">Percentile rankings across current Eliza teams. Archived gameweeks before GW '+cutoff+'; H2H uses current-season match log. Missing metrics are shown as unavailable.</p></section>';
+ slot.innerHTML='<section class="club-history-chart"><div class="section-head"><h2>Manager Performance</h2><select aria-label="Compare performance"><option value="all">Eliza average</option><option value="division">Division average</option></select></div><div class="manager-radar-chart"></div></section>';
  const draw=()=>{const division=slot.querySelector('select').value==='division',pool=ranks.filter(t=>!division||t.division===own.division),comparison=labels.map((_,i)=>avg(pool.map(t=>t.p[i]).filter(Number.isFinite)));
  const point=(i,v)=>[180+100*v/100*Math.sin(i*2*Math.PI/5),145-100*v/100*Math.cos(i*2*Math.PI/5)];
  const poly=a=>a.map((v,i)=>point(i,v??0).join(',')).join(' ');
