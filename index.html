@@ -3816,7 +3816,7 @@ table.standings.compact.history-table tbody td:nth-child(2){text-align:left!impo
 #statsContainer :is(.ownership-ranking-team-logo,.table-team-logo,.ownership-club-logo){object-fit:contain;object-position:center}
 @media(max-width:650px){.stats-highlight-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#statsViewToggle .stats-category-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#statsViewToggle .stats-subcategory-row{display:flex;flex-wrap:wrap}#statsViewToggle .round-tab{white-space:normal;min-height:34px}#statsContainer .ownership-categories{display:flex;flex-wrap:wrap;gap:4px}#statsContainer .ownership-filter-row{display:flex;flex-wrap:wrap}#statsContainer .ownership-filter-row label{min-width:0;max-width:100%}}
 </style><style>.sc-ahead{background:#d7f3df;color:#176333}.sc-behind{background:#f9d8d8;color:#9c2525}.sc-match-link{display:block;font-size:11px;margin-top:4px;text-decoration:underline;color:inherit;overflow-wrap:anywhere}.sc-score-note{font-size:13px;margin:8px 0 12px}</style>
-<style>.sc-score-note{background:#ffdd00!important;color:#111!important;padding:10px 12px;border-radius:5px;font-size:13px;line-height:1.4;margin:8px 0 12px}.sc-score-note strong{font-size:14px}.sc-link-short{display:none}.sc-match-link{white-space:nowrap;font-size:11px}.sc-live-footer{display:flex;justify-content:center;align-items:center;gap:12px;padding:6px;font-size:12px}.sc-live-footer a{text-decoration:underline}.sc-live-match .live-match-name span{white-space:normal;overflow-wrap:anywhere}.sc-live-match .live-match-head{cursor:default}@media(max-width:600px){.sc-link-long{display:none}.sc-link-short{display:inline}.sc-match-link{font-size:10px;white-space:nowrap}}</style><style>.sc-live-match .live-match-head{cursor:pointer}.sc-live-match .sc-score-note{margin:8px}.sc-expand-hint{font-size:11px;opacity:.8}.sc-live-match[open] .sc-expand-hint{visibility:hidden}</style></head>
+<style>.sc-score-note{background:#ffdd00!important;color:#111!important;padding:10px 12px;border-radius:5px;font-size:13px;line-height:1.4;margin:8px 0 12px}.sc-score-note strong{font-size:14px}.sc-link-short{display:none}.sc-match-link{white-space:nowrap;font-size:11px}.sc-live-footer{display:flex;justify-content:center;align-items:center;gap:12px;padding:6px;font-size:12px}.sc-live-footer a{text-decoration:underline}.sc-live-match .live-match-name span{white-space:normal;overflow-wrap:anywhere}.sc-live-match .live-match-head{cursor:default}@media(max-width:600px){.sc-link-long{display:none}.sc-link-short{display:inline}.sc-match-link{font-size:10px;white-space:nowrap}}</style><style>.sc-live-match .live-match-head{cursor:pointer}.sc-live-match .sc-score-note{margin:8px}.sc-expand-hint{font-size:11px;opacity:.8}.sc-live-match[open] .sc-expand-hint{visibility:hidden}</style><style>#managerRadarSlot{max-width:600px;margin:16px auto}.manager-radar-chart svg{display:block;width:100%;max-width:420px;margin:auto;color:var(--ink)}#managerRadarSlot select{max-width:150px}</style></head>
 <body>
 
 <!-- ---------- Top nav bar (desktop) ----------
@@ -12238,6 +12238,51 @@ async function loadAlternativeFixturesTab(){
  }
  divEl.addEventListener('change',load);teamEl.addEventListener('change',draw);await load();
 }
+async function populateManagerRadar(teamName,currentSquad){
+ const slot=document.getElementById('managerRadarSlot');if(!slot)return;
+ slot.textContent='Loading manager performance…';
+ try{
+ const roster=roddyEntries.filter(t=>/^(D1|2A|2B|3A|3B|3C)$/.test(getDivisionShortLabel(t.division)));
+ const [history,log]=await Promise.all([ensureOwnershipHistory(),roundPreviewMatchLog(),loadOwnershipFullPlayerStats()]);
+ if(document.getElementById('managerRadarSlot')!==slot)return;
+ const cutoff=ownershipGw(currentSquad||{})||Math.max(...history.map(ownershipGw))+1;
+ const records=ownershipHistorical().filter(t=>ownershipGw(t)<cutoff&&t.players.length===15);
+ const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+ const metrics=roster.map(t=>{
+ const key=liveKey(t.team),weeks=records.filter(x=>liveKey(x.name)===key).sort((a,b)=>ownershipGw(a)-ownershipGw(b));
+ const scores=weeks.map(x=>Number(x.scoreWithChip||x.score)).filter(Number.isFinite),mean=avg(scores);
+ const cap=[],selection=[],trades=[];
+ for(let i=0;i<weeks.length;i++){
+ const w=weeks[i],xi=w.players.filter(p=>!liveEffectiveBench(p)),best=Math.max(0,...xi.map(ownershipPoints)),c=ownershipEffectiveCaptain(w);
+ if(best>0)cap.push((c?ownershipPoints(c):0)/best);
+ const pos=p=>String(p.position).toUpperCase().slice(0,3);
+ const groups=['GK','DEF','MID','FWD'].map(k=>w.players.filter(p=>pos(p)===k||k==='GK'&&pos(p)==='GKP').map(ownershipPoints).sort((a,b)=>b-a));
+ let optimal=-Infinity;
+ for(let d=3;d<=5;d++)for(let m=2;m<=5;m++){const f=10-d-m;if(f<1||f>3)continue;const counts=[1,d,m,f];if(counts.every((n,j)=>groups[j].length>=n))optimal=Math.max(optimal,counts.reduce((sum,n,j)=>sum+groups[j].slice(0,n).reduce((a,b)=>a+b,0),0));}
+ if(xi.length===11&&optimal>0)selection.push(xi.reduce((a,p)=>a+ownershipPoints(p),0)/optimal);
+ if(i&&ownershipGw(w)===ownershipGw(weeks[i-1])+1&&ownershipFullPlayerStats.size){const ch=ownershipChange(weeks[i-1],w),pts=p=>ownershipFullWeekPoints(p.name,ownershipGw(w))??0;trades.push(ch.ins.reduce((a,p)=>a+pts(p),0)-ch.outs.reduce((a,p)=>a+pts(p),0));}
+ }
+ const games=log.filter(r=>/^(?:2026|26)\s*[-/]\s*(?:2027|27)$/.test(cell(r,MATCH_LOG_COL.SEASON))&&[MATCH_LOG_COL.TEAM1,MATCH_LOG_COL.TEAM2].some(j=>liveKey(cell(r,j))===key)&&cell(r,MATCH_LOG_COL.WINNER));
+ return {key,division:t.division,values:[mean,avg(cap),trades.length?trades.reduce((a,b)=>a+b,0):null,avg(selection),scores.length>1?-Math.sqrt(avg(scores.map(x=>(x-mean)**2))):null,games.length?games.filter(r=>liveKey(cell(r,MATCH_LOG_COL.WINNER))===key).length/games.length:null]};
+ });
+ const target=metrics.find(t=>t.key===liveKey(teamName));if(!target)throw Error('No current team');
+ const labels=['Scoring','Captaincy','Transfers','Selection','Consistency','H2H'];
+ const percentile=(v,i)=>{const a=metrics.map(t=>t.values[i]).filter(Number.isFinite);return Number.isFinite(v)&&a.length?100*(a.filter(x=>x<v).length+.5*a.filter(x=>x===v).length)/a.length:null;};
+ const ranks=metrics.map(t=>({...t,p:t.values.map(percentile)})),own=ranks.find(t=>t.key===target.key);
+ slot.innerHTML='<section class="club-history-chart"><div class="section-head"><h2>Manager Performance</h2><select aria-label="Compare performance"><option value="all">Eliza average</option><option value="division">Division average</option></select></div><div class="manager-radar-chart"></div><p class="club-history-note">Percentile rankings across current Eliza teams. Archived gameweeks before GW '+cutoff+'; H2H uses current-season match log. Missing metrics are shown as unavailable.</p></section>';
+ const draw=()=>{const division=slot.querySelector('select').value==='division',pool=ranks.filter(t=>!division||t.division===own.division),comparison=labels.map((_,i)=>avg(pool.map(t=>t.p[i]).filter(Number.isFinite)));
+ const point=(i,v)=>[180+100*v/100*Math.sin(i*Math.PI/3),145-100*v/100*Math.cos(i*Math.PI/3)];
+ const poly=a=>a.map((v,i)=>point(i,v??0).join(',')).join(' ');
+ let svg='<svg viewBox="0 0 360 290" role="img" aria-label="Manager performance percentile radar">';
+ for(const n of [25,50,75,100])svg+='<polygon points="'+poly(labels.map(()=>n))+'" fill="none" stroke="currentColor" opacity=".18"/>';
+ labels.forEach((l,i)=>{const [x,y]=point(i,100),[lx,ly]=point(i,124);svg+='<line x1="180" y1="145" x2="'+x+'" y2="'+y+'" stroke="currentColor" opacity=".15"/><text x="'+lx+'" y="'+ly+'" text-anchor="middle" font-size="11" fill="currentColor">'+l+'</text><text x="'+lx+'" y="'+(ly+13)+'" text-anchor="middle" font-size="10" fill="currentColor">'+(own.p[i]==null?'—':Math.round(own.p[i]))+'</text>';});
+ const series=(a,color,dash)=>{let out=a.every(Number.isFinite)?'<polygon points="'+poly(a)+'" fill="'+(dash?'none':color)+'" fill-opacity=".2" stroke="'+color+'" stroke-width="2.5" '+(dash?'stroke-dasharray="5 4"':'')+'/>':'';a.forEach((v,i)=>{if(v!=null){const [x,y]=point(i,v);out+='<circle cx="'+x+'" cy="'+y+'" r="3" fill="'+color+'"/>';}});return out;};
+ svg+=series(comparison,'#87919b',true)+series(own.p,'#d3a216',false)+'</svg>';
+ slot.querySelector('.manager-radar-chart').innerHTML=svg+'<div style="text-align:center;font-size:12px"><b style="color:#b58b14">● '+liveEscape(teamName)+'</b> &nbsp; <span>– – '+(division?'Division':'Eliza')+' average</span></div>';};
+ slot.querySelector('select').onchange=draw;draw();
+ }catch(e){console.warn('Manager radar',e);slot.textContent='Manager performance data unavailable.';}
+}
+
 function renderTeamProfile(data){
   const container = document.getElementById('teamProfileContainer');
   container.className = "";
@@ -12314,6 +12359,7 @@ function renderTeamProfile(data){
       ${overviewCardHtml("ECL", eclStatusText(eclSummary, eclMatches), "#111111")}
     </div>`;
 
+  if(roddyEntry)html+=`<div id="managerRadarSlot"></div>`;
   const fixturesHtml = divisionData && divisionData.fixtures && divisionData.fixtures.length
     ? divisionData.fixtures.map(teamProfileFixtureRow).join("")
     : `<p style="font-family:'Barlow',sans-serif;font-size:13px;">No season fixtures available.</p>`;
@@ -12360,6 +12406,7 @@ function renderTeamProfile(data){
   container.innerHTML = html;
   populateClubHistoryChart(teamName, roddyEntry ? roddyEntry.division : "");
   populateClubOwnershipHistory(teamName,currentSquad);
+  if(roddyEntry)populateManagerRadar(teamName,currentSquad);
 
   if(teamVsTeamOpponents && teamVsTeamOpponents.length){
     const toggle = document.getElementById('tvtOpponentToggle');
