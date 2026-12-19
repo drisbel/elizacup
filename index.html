@@ -12263,15 +12263,15 @@ async function populateManagerRadar(teamName,currentSquad){
  if(i&&ownershipGw(w)===ownershipGw(weeks[i-1])+1&&ownershipFullPlayerStats.size){const ch=ownershipChange(weeks[i-1],w),pts=p=>ownershipFullWeekPoints(p.name,ownershipGw(w))??0;trades.push(ch.ins.reduce((a,p)=>a+pts(p),0)-ch.outs.reduce((a,p)=>a+pts(p),0));}
  }
  const games=log.filter(r=>/^(?:2026|26)\s*[-/]\s*(?:2027|27)$/.test(cell(r,MATCH_LOG_COL.SEASON))&&[MATCH_LOG_COL.TEAM1,MATCH_LOG_COL.TEAM2].some(j=>liveKey(cell(r,j))===key)&&cell(r,MATCH_LOG_COL.WINNER));
- return {key,division:t.division,values:[mean,avg(cap),trades.length?trades.reduce((a,b)=>a+b,0):null,avg(selection),scores.length>1?-Math.sqrt(avg(scores.map(x=>(x-mean)**2))):null,games.length?games.filter(r=>liveKey(cell(r,MATCH_LOG_COL.WINNER))===key).length/games.length:null]};
+ return {key,division:t.division,values:[mean,avg(cap),trades.length?trades.reduce((a,b)=>a+b,0):null,avg(selection),games.length?games.filter(r=>liveKey(cell(r,MATCH_LOG_COL.WINNER))===key).length/games.length:null]};
  });
  const target=metrics.find(t=>t.key===liveKey(teamName));if(!target)throw Error('No current team');
- const labels=['Scoring','Captaincy','Transfers','Selection','Consistency','H2H'];
+ const labels=['Scoring','Captaincy','Transfers','Selection','H2H'];
  const percentile=(v,i)=>{const a=metrics.map(t=>t.values[i]).filter(Number.isFinite);return Number.isFinite(v)&&a.length?100*(a.filter(x=>x<v).length+.5*a.filter(x=>x===v).length)/a.length:null;};
  const ranks=metrics.map(t=>({...t,p:t.values.map(percentile)})),own=ranks.find(t=>t.key===target.key);
  slot.innerHTML='<section class="club-history-chart"><div class="section-head"><h2>Manager Performance</h2><select aria-label="Compare performance"><option value="all">Eliza average</option><option value="division">Division average</option></select></div><div class="manager-radar-chart"></div><p class="club-history-note">Percentile rankings across current Eliza teams. Archived gameweeks before GW '+cutoff+'; H2H uses current-season match log. Missing metrics are shown as unavailable.</p></section>';
  const draw=()=>{const division=slot.querySelector('select').value==='division',pool=ranks.filter(t=>!division||t.division===own.division),comparison=labels.map((_,i)=>avg(pool.map(t=>t.p[i]).filter(Number.isFinite)));
- const point=(i,v)=>[180+100*v/100*Math.sin(i*Math.PI/3),145-100*v/100*Math.cos(i*Math.PI/3)];
+ const point=(i,v)=>[180+100*v/100*Math.sin(i*2*Math.PI/5),145-100*v/100*Math.cos(i*2*Math.PI/5)];
  const poly=a=>a.map((v,i)=>point(i,v??0).join(',')).join(' ');
  let svg='<svg viewBox="0 0 360 290" role="img" aria-label="Manager performance percentile radar">';
  for(const n of [25,50,75,100])svg+='<polygon points="'+poly(labels.map(()=>n))+'" fill="none" stroke="currentColor" opacity=".18"/>';
