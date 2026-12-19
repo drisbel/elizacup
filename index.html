@@ -12268,11 +12268,11 @@ async function populateManagerRadar(teamName,currentSquad){
  const target=metrics.find(t=>t.key===liveKey(teamName));if(!target)throw Error('No current team');
  const labels=['Scoring','Captaincy','Transfers','Selection','H2H'];
  const descriptions=[
- 'Average fantasy points per archived gameweek, including chip points where available.',
- 'Average ratio of effective captain points to the highest player score in the effective starting XI. Vice-captain promotion is included; weeks with no positive XI score are excluded.',
- 'Total points gained or lost from players transferred in versus players transferred out, in the gameweek of each transfer.',
- 'Average ratio of effective starting XI points to the best possible legal XI from the 15-player squad, before captain multipliers.',
- 'Percentage of current-season matches won across competitions recorded in the match log. Draws count as matches played, not wins.'
+ 'Average fantasy points per gameweek.',
+ 'Captain selection efficiency, including vice-captain promotion.',
+ 'Net points gained or lost through transfers in their first gameweek.',
+ 'Starting XI points compared with the best legal XI from your own squad.',
+ 'Percentage of matches won this season.'
  ];
  const percentile=(v,i)=>{const a=metrics.map(t=>t.values[i]).filter(Number.isFinite);return Number.isFinite(v)&&a.length?100*(a.filter(x=>x<v).length+.5*a.filter(x=>x===v).length)/a.length:null;};
  const ranks=metrics.map(t=>({...t,p:t.values.map(percentile)})),own=ranks.find(t=>t.key===target.key);
@@ -12285,7 +12285,7 @@ async function populateManagerRadar(teamName,currentSquad){
  labels.forEach((l,i)=>{const [x,y]=point(i,100),[lx,ly]=point(i,124);svg+='<line x1="180" y1="145" x2="'+x+'" y2="'+y+'" stroke="currentColor" opacity=".15"/><g class="manager-metric-help" data-metric="'+i+'" tabindex="0" role="button" aria-label="'+l+' calculation"><title>'+liveEscape(descriptions[i])+'</title><rect x="'+(lx-34)+'" y="'+(ly-14)+'" width="68" height="34" fill="transparent"/><text x="'+lx+'" y="'+ly+'" text-anchor="middle" font-size="11" fill="currentColor">'+l+' ⓘ</text><text x="'+lx+'" y="'+(ly+13)+'" text-anchor="middle" font-size="10" fill="currentColor">'+(own.p[i]==null?'—':Math.round(own.p[i]))+'</text></g>';});
  const series=(a,color,dash)=>{let out=a.every(Number.isFinite)?'<polygon points="'+poly(a)+'" fill="'+(dash?'none':color)+'" fill-opacity=".2" stroke="'+color+'" stroke-width="2.5" '+(dash?'stroke-dasharray="5 4"':'')+'/>':'';a.forEach((v,i)=>{if(v!=null){const [x,y]=point(i,v);out+='<circle cx="'+x+'" cy="'+y+'" r="3" fill="'+color+'"/>';}});return out;};
  svg+=series(comparison,'#87919b',true)+series(own.p,'#d3a216',false)+'</svg>';
- slot.querySelector('.manager-radar-chart').innerHTML=svg+'<div style="text-align:center;font-size:12px"><b style="color:#b58b14">● '+liveEscape(teamName)+'</b> &nbsp; <span>– – '+(division?'Division':'Eliza')+' average</span></div><div class="manager-metric-tooltip" role="status" hidden></div>'; const root=slot.querySelector('.manager-radar-chart'),tip=root.querySelector('.manager-metric-tooltip'); const show=i=>{tip.hidden=false;tip.textContent=labels[i]+': '+descriptions[i]+' Rating: '+(own.p[i]==null?'Unavailable':Math.round(own.p[i])+'th percentile')+'. Higher ratings indicate better relative performance among Eliza teams with available data.';}; root.querySelectorAll('[data-metric]').forEach(el=>{const i=Number(el.dataset.metric);el.addEventListener('click',()=>show(i));el.addEventListener('focus',()=>show(i));el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(i);}if(e.key==='Escape')tip.hidden=true;});});};
+ slot.querySelector('.manager-radar-chart').innerHTML=svg+'<div style="text-align:center;font-size:12px"><b style="color:#b58b14">● '+liveEscape(teamName)+'</b> &nbsp; <span>– – '+(division?'Division':'Eliza')+' average</span></div><div class="manager-metric-tooltip" role="status" hidden></div>'; const root=slot.querySelector('.manager-radar-chart'),tip=root.querySelector('.manager-metric-tooltip'); const show=i=>{tip.hidden=false;tip.textContent=labels[i]+': '+descriptions[i];}; root.querySelectorAll('[data-metric]').forEach(el=>{const i=Number(el.dataset.metric);el.addEventListener('click',()=>show(i));el.addEventListener('focus',()=>show(i));el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(i);}if(e.key==='Escape')tip.hidden=true;});});};
  slot.querySelector('select').onchange=draw;draw();
  }catch(e){console.warn('Manager radar',e);slot.textContent='Manager performance data unavailable.';}
 }
