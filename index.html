@@ -9235,7 +9235,19 @@ async function loadTeamProfile(teamName){
   if(!roddyRes.ok) throw new Error("HTTP " + roddyRes.status);
   const roddyRows = Papa.parse(await roddyRes.text(), {skipEmptyLines:false}).data;
   parseRoddy(roddyRows);
-  const roddyEntry = roddyEntries.find(e => (e.team||"").toUpperCase() === teamName.toUpperCase()) || null;
+  let roddyEntry = roddyEntries.find(e => liveKey(e.team) === liveKey(teamName)) || null;
+  // A successful HTTP response can still contain an incomplete GViz table.
+  // Retry with the direct CSV export before treating a current club as inactive.
+  if(!roddyEntry || !getDivisionIdByLabel(roddyEntry.division) || roddyEntries.length<66){
+    try{
+      const retry=await fetch('https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/export?format=csv&gid='+roddyDiv.gid+'&cachebust='+Date.now(),{cache:'no-store'});
+      if(!retry.ok)throw Error('Roddy HTTP '+retry.status);
+      const previous=roddyEntries;
+      parseRoddy(Papa.parse(await retry.text(),{skipEmptyLines:false}).data);
+      if(roddyEntries.length<previous.length)roddyEntries=previous;
+      roddyEntry=roddyEntries.find(e=>liveKey(e.team)===liveKey(teamName))||roddyEntry;
+    }catch(e){console.warn('Club roster retry',e);}
+  }
 
   // Reuse the same 15-player SOKKAH EXPORT feed as Live Match Centre.
   let currentSquad = null;
@@ -9266,12 +9278,12 @@ async function loadTeamProfile(teamName){
           parseFixtures(rows);
           currentDivision = prevDivision;
 
-          const standingsRow = standings.find(s => (s.team||"").toUpperCase() === teamName.toUpperCase()) || null;
+          const standingsRow = standings.find(s => liveKey(s.team) === liveKey(teamName)) || null;
           const fixtures = [];
           Object.keys(fixturesByRound).map(Number).sort((a,b)=>a-b).forEach(round=>{
             fixturesByRound[round].forEach(f=>{
-              const isHome = (f.home||"").toUpperCase() === teamName.toUpperCase();
-              const isAway = (f.away||"").toUpperCase() === teamName.toUpperCase();
+              const isHome = liveKey(f.home) === liveKey(teamName);
+              const isAway = liveKey(f.away) === liveKey(teamName);
               if(isHome || isAway){
                 fixtures.push({
                   round, opponent: isHome ? f.away : f.home, isHome,
@@ -9323,8 +9335,8 @@ async function loadTeamProfile(teamName){
       }
 
       eclFixtures.forEach(f=>{
-        const isHome = (f.home||"").toUpperCase() === teamName.toUpperCase();
-        const isAway = (f.away||"").toUpperCase() === teamName.toUpperCase();
+        const isHome = liveKey(f.home) === liveKey(teamName);
+        const isAway = liveKey(f.away) === liveKey(teamName);
         if(isHome || isAway){
           eclMatches.push({
             label: f.matchday, opponent: isHome ? f.away : f.home, isHome,
@@ -9335,8 +9347,8 @@ async function loadTeamProfile(teamName){
       });
       eclKnockoutRounds.forEach(round=>{
         round.fixtures.forEach(f=>{
-          const isHome = (f.home||"").toUpperCase() === teamName.toUpperCase();
-          const isAway = (f.away||"").toUpperCase() === teamName.toUpperCase();
+          const isHome = liveKey(f.home) === liveKey(teamName);
+          const isAway = liveKey(f.away) === liveKey(teamName);
           if(isHome || isAway){
             eclMatches.push({
               label: shortenFACupRound(round.name), opponent: isHome ? f.away : f.home, isHome,
