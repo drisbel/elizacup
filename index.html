@@ -5717,8 +5717,8 @@ async function myTeamOpenPicker(){
  modal.addEventListener('click',e=>{if(e.target===modal||e.target.closest('[data-my-close]'))modal.remove();const btn=e.target.closest('[data-my-team]');if(btn)myTeamSet(btn.dataset.myTeam);if(e.target.closest('.my-team-clear'))myTeamSet('');});
  const input=modal.querySelector('.my-team-search'),list=modal.querySelector('.my-team-options');
  const names=new Map();const add=n=>{if(n&&String(n).trim())names.set(liveKey(n),String(n).trim());};
- liveExportTeams.forEach(t=>add(t.name));liveFixtures.forEach(f=>{add(f.a);add(f.b);});
- try{(await ensureTeamSearchData()).forEach(t=>add(t.team));}catch(e){console.warn('My Team list',e);}
+ // Only the current Roddy standings are the authoritative Eliza team roster.
+ try{(await ensureTeamSearchData()).forEach(t=>{if(t.team&&/[a-z]/i.test(t.team)&&/^(?:D1|2A|2B|3A|3B|3C)$/i.test(getDivisionShortLabel(t.division)))add(t.team);});}catch(e){console.warn('My Team list',e);}
  const all=[...names.values()].sort((a,b)=>a.localeCompare(b));
  const render=()=>{const q=liveKey(input.value);list.innerHTML=all.filter(n=>!q||liveKey(n).includes(q)).map(n=>'<button type="button" class="my-team-option" data-my-team="'+liveEscape(n)+'">'+myTeamLogo(n)+'<span>'+liveEscape(n)+'</span></button>').join('')||'<p>No matching teams found.</p>';};
  input.addEventListener('input',render);render();input.focus();
