@@ -12274,7 +12274,7 @@ async function populateManagerRadar(teamName,currentSquad){
  if(xi.length===11&&optimal>0)selection.push(xi.reduce((a,p)=>a+ownershipPoints(p),0)/optimal);
  if(i&&ownershipGw(w)===ownershipGw(weeks[i-1])+1&&ownershipFullPlayerStats.size){const ch=ownershipChange(weeks[i-1],w),pts=p=>ownershipFullWeekPoints(p.name,ownershipGw(w))??0;trades.push(ch.ins.reduce((a,p)=>a+pts(p),0)-ch.outs.reduce((a,p)=>a+pts(p),0));}
  }
- const games=log.filter(r=>/^(?:2026|26)\s*[-/]\s*(?:2027|27)$/.test(cell(r,MATCH_LOG_COL.SEASON))&&[MATCH_LOG_COL.TEAM1,MATCH_LOG_COL.TEAM2].some(j=>liveKey(cell(r,j))===key)&&cell(r,MATCH_LOG_COL.WINNER));
+ const games=log.filter(r=>/^(?:2026|26)\s*[-/]\s*(?:2027|27)$/.test(cell(r,MATCH_LOG_COL.SEASON))&&/^(?:ELIZA(?: CUP)?|DIV(?:ISION)?\s*1|DIV(?:ISION)?\s*[23][ABC])$/i.test(cell(r,MATCH_LOG_COL.COMP).trim())&&[MATCH_LOG_COL.TEAM1,MATCH_LOG_COL.TEAM2].some(j=>liveKey(cell(r,j))===key)&&cell(r,MATCH_LOG_COL.WINNER));
  return {key,division:t.division,values:[mean,avg(cap),trades.length?trades.reduce((a,b)=>a+b,0):null,avg(selection),games.length?games.filter(r=>liveKey(cell(r,MATCH_LOG_COL.WINNER))===key).length/games.length:null]};
  });
  const target=metrics.find(t=>t.key===liveKey(teamName));if(!target)throw Error('No current team');
@@ -12284,7 +12284,7 @@ async function populateManagerRadar(teamName,currentSquad){
  'Captain selection efficiency, including vice-captain promotion.',
  'Net points gained or lost through transfers in their first gameweek.',
  'Starting XI points compared with the best legal XI from your own squad.',
- 'Percentage of matches won this season.'
+ 'Percentage of divisional matches won this season.'
  ];
  const percentile=(v,i)=>{const a=metrics.map(t=>t.values[i]).filter(Number.isFinite);return Number.isFinite(v)&&a.length?100*(a.filter(x=>x<v).length+.5*a.filter(x=>x===v).length)/a.length:null;};
  const ranks=metrics.map(t=>({...t,p:t.values.map(percentile)})),own=ranks.find(t=>t.key===target.key);
