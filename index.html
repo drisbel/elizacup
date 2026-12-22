@@ -6024,16 +6024,26 @@ async function exportSokkahCupGraphics(teams,colors,labels,round){
  const stage=document.createElement('div');
  stage.style.cssText='position:fixed;left:-15000px;top:0;width:1200px;box-sizing:border-box;background:#111;color:#fff;padding:28px;font-family:Barlow,Arial,sans-serif;z-index:-1;';
  const division=divisions[p];
- const rows=teams.filter(t=>t.division===division);
+ const divisionTeams=teams.filter(t=>t.division===division);
+ const preRound=!sokkahCupData.some(t=>{const q=t.rounds.find(q=>q.n===round);return q?.for!=null&&q?.against!=null;});
+ const eliminatedRound=t=>t.rounds.filter(q=>q.n<round&&sokkahCupResult(q)==='lost').sort((a,b)=>a.n-b.n)[0]?.n;
+ const eliminated=preRound?divisionTeams.filter(t=>eliminatedRound(t)!=null).sort((a,b)=>eliminatedRound(a)-eliminatedRound(b)||a.name.localeCompare(b.name)):[];
+ const rows=preRound?divisionTeams.filter(t=>eliminatedRound(t)==null):divisionTeams;
  const divisionLabel=division==='D1'?'DIVISION 1':division==='—'?'UNASSIGNED':'DIVISION '+division;
  const hasScores=t=>t.r?.for!=null&&t.r?.against!=null;
- const columnTitle=rows.every(hasScores)?'SCORE':rows.some(hasScores)?'RANK / SCORE':'OPP. RANK';
+ const columnTitle=rows.length&&rows.every(hasScores)?'SCORE':rows.some(hasScores)?'RANK / SCORE':'OPP. RANK';
  const showStatus=rows.some(t=>hasScores(t)||t.result!=='pending');
  const grid='display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) 145px'+(showStatus?' 145px':'')+';align-items:center;gap:10px;';
  const resultColors={ahead:'#79e6a0',behind:'#ff9b9b',won:'#79e6a0',lost:'#ff9b9b',out:'#ff9b9b',pending:'#ffdd00',tie:'#ffdd00'};
  stage.innerHTML='<div style="display:flex;align-items:center;gap:18px;background:'+(colors[division]||'#ffdd00')+';color:'+(division==='3A'||!colors[division]?'#111':'#fff')+';padding:18px"><img src="logo/sokkahlogo.png" style="width:90px;height:70px;object-fit:contain;background:#111;padding:8px;box-sizing:border-box;border-radius:5px"><div style="flex:1"><div style="font-size:22px;font-weight:800">ELIZA CUP</div><div style="font-size:42px;font-weight:900">SOKKAH CUP · ROUND '+round+'</div></div><div style="font-size:23px;font-weight:800">'+esc(divisionLabel)+'</div></div><div style="'+grid+'padding:12px 10px;font-size:18px;font-weight:800;color:#ffdd00;text-align:center"><span style="text-align:left">ELIZA TEAM</span><span style="text-align:left">OPPONENT</span><span>'+columnTitle+'</span>'+(showStatus?'<span>STATUS</span>':'')+'</div>'+rows.map(t=>'<div style="'+grid+'padding:10px;background:#222;border-left:6px solid '+(colors[t.division]||'#777')+';margin-bottom:4px;min-height:56px;box-sizing:border-box;font-size:23px;font-weight:700"><div style="display:flex;align-items:center;gap:10px;min-width:0"><img src="logo/'+esc(teamLogoSlug(t.name))+'.png" style="width:44px;height:44px;object-fit:contain;flex:none" onerror="this.style.visibility=\'hidden\'"><span style="overflow-wrap:anywhere">'+esc(t.name)+'</span></div><span style="overflow-wrap:anywhere">'+esc(t.r?.opp||'—')+'</span><span style="text-align:center;white-space:nowrap">'+(hasScores(t)?esc(t.r.for)+' – '+esc(t.r.against)+(round===sokkahCupLiveRound?'*':''):rankPill(t.r?.rank))+'</span>'+(showStatus?'<span style="text-align:center;color:'+resultColors[t.result]+';font-size:20px">'+(t.result==='pending'&&!hasScores(t)?'':esc(labels[t.result]))+'</span>':'')+'</div>').join('')+'<div style="text-align:center;color:#ffdd00;font-size:20px;font-weight:800;padding-top:12px">ELIZACUP.COM</div>';
  if(!rows.every(hasScores)&&ranks.length){const legend=document.createElement('div');legend.style.cssText='display:flex;justify-content:center;align-items:center;gap:8px;font-size:16px;font-weight:700;margin-top:12px';legend.innerHTML='<span>OPPONENT RANK · RELATIVE TO THIS ROUND:</span>'+palette.map(([bg,fg],i)=>'<span style="background:'+bg+';color:'+fg+';padding:4px 8px;border-radius:5px">'+['Very hard','Hard','Medium','Easy','Very easy'][i]+'</span>').join('');stage.insertBefore(legend,stage.lastElementChild);}
 
+ if(eliminated.length){
+ const section=document.createElement('div');
+ section.style.cssText='margin-top:18px;';
+ section.innerHTML='<div style="background:#3b2020;color:#ffb4b4;font-size:22px;font-weight:800;text-align:center;padding:9px">ELIMINATED</div>'+eliminated.map(t=>'<div style="display:flex;align-items:center;gap:10px;padding:10px;background:#222;border-left:6px solid #933;margin-bottom:4px;min-height:56px;box-sizing:border-box;font-size:23px;font-weight:700"><img src="logo/'+esc(teamLogoSlug(t.name))+'.png" style="width:44px;height:44px;object-fit:contain;flex:none" onerror="this.style.visibility=\'hidden\'"><span style="flex:1;overflow-wrap:anywhere">'+esc(t.name)+'</span><span style="color:#ff9b9b;font-size:20px">ROUND '+eliminatedRound(t)+'</span></div>').join('');
+ stage.insertBefore(section,stage.lastElementChild);
+ }
  document.body.appendChild(stage);
  try{
  await Promise.all([...stage.querySelectorAll('img')].map(img=>img.complete?Promise.resolve():new Promise(done=>{img.addEventListener('load',done,{once:true});img.addEventListener('error',done,{once:true});setTimeout(done,3000)})));
