@@ -10068,12 +10068,12 @@ async function loadSeasonPredictions(){
  async function load(){
  const seq=++request,div=divs.find(d=>d.id===select.value);statsSave('predictionDivision',div.id);out.textContent='Loading predictions…';
  try{
- const [res,control]=await Promise.all([cachedFetch(csvUrlFor(div)),cachedFetch('https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&gid=1180939071&range=AR7:AS16&headers=0&cachebust='+Date.now())]);
- if(!res.ok||!control.ok)throw Error('Division or round data unavailable');
- const rows=Papa.parse(await res.text(),{skipEmptyLines:false}).data, labels=liveParseRoundLabels(Papa.parse(await control.text()).data), cutoff=liveRoundNumber(labels[div.id]);
+ const [res,fixtureRes,control]=await Promise.all([cachedFetch(csvUrlFor(div)),cachedFetch('https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&gid='+div.gid+'&range=AH1:AN260&headers=0&cachebust='+Date.now()),cachedFetch('https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&gid=1180939071&range=AR7:AS16&headers=0&cachebust='+Date.now())]);
+ if(!res.ok||!fixtureRes.ok||!control.ok)throw Error('Division or round data unavailable');
+ const fixtureRows=Papa.parse(await fixtureRes.text(),{skipEmptyLines:false}).data, rows=Papa.parse(await res.text(),{skipEmptyLines:false}).data, labels=liveParseRoundLabels(Papa.parse(await control.text()).data), cutoff=liveRoundNumber(labels[div.id]);
  if(!cutoff)throw Error('Current Round control unavailable');
  const old=[currentDivision,fixturesByRound,standings,knownTeams,fixturesDebug,formRoundLabels];let names,rounds;
- try{currentDivision=div;parseStandings(rows);names=standings.map(t=>t.team);rounds=[];let block;for(const row of rows){const home=String(row[33]||'').trim(),away=String(row[39]||'').trim(),m=home.match(/^ROUND\s*(\d+)$/i);if(m){block={round:+m[1],fixtures:[]};if(block.round<=(div.id==='d1'?26:23))rounds.push(block);else block=null;continue;}if(block&&home&&away){const num=v=>String(v??'').trim()!==''&&Number.isFinite(Number(v))?Number(v):null;block.fixtures.push({home,away,homeScore:num(row[37]),awayScore:num(row[38])});}}}
+ try{currentDivision=div;parseStandings(rows);names=standings.map(t=>t.team);rounds=[];let block;for(const row of fixtureRows){const home=String(row[0]||'').trim(),away=String(row[6]||'').trim(),m=home.match(/^ROUND\s*(\d+)$/i);if(m){block={round:+m[1],fixtures:[]};if(block.round<=(div.id==='d1'?26:23))rounds.push(block);else block=null;continue;}if(block&&home&&away){const num=v=>String(v??'').trim()!==''&&Number.isFinite(Number(v))?Number(v):null;block.fixtures.push({home,away,homeScore:num(row[4]),awayScore:num(row[5])});}}}
  finally{[currentDivision,fixturesByRound,standings,knownTeams,fixturesDebug,formRoundLabels]=old;}
  if(names.length!==div.teams){const first=rounds.find(r=>r.round===1);const roster=[...new Map((first?.fixtures||[]).flatMap(f=>[f.home,f.away]).map(t=>[liveKey(t),t])).values()];if(roster.length===div.teams)names=roster;else throw Error('Incomplete division roster ('+names.length+' of '+div.teams+' teams)');}
  if(seq!==request||!out.isConnected)return;
