@@ -9396,9 +9396,9 @@ async function loadTeamProfile(teamName){
 
   let h2hRecords = [];
   fetches.push(
-    cachedFetch(h2hRecordCsvUrlFor()).then(r => r.text()).then(text => {
+    Promise.all([cachedFetch(h2hRecordCsvUrlFor()).then(r => r.text()),cachedFetch(matchLogCsvUrlFor()).then(r => r.text())]).then(([text,logText]) => {
       const rows = Papa.parse(text, {skipEmptyLines:false}).data;
-      h2hRecords = findH2HRecords(rows, teamName);
+      h2hRecords = findH2HRecords(rows, teamName, Papa.parse(logText,{skipEmptyLines:false}).data);
     })
   );
 
@@ -9542,7 +9542,7 @@ function h2hRecordCsvUrlFor(){
 
 let h2hRecordsDebug = {};
 
-function findH2HRecords(rows, teamName){
+function findH2HRecords(rows, teamName, matchLogRows){
   h2hRecordsDebug = { rowsScanned: 0, matchedRows: 0 };
   const target = (teamName || "").trim().toUpperCase();
   const records = [];
@@ -9554,7 +9554,7 @@ function findH2HRecords(rows, teamName){
     if(team.trim().toUpperCase() !== target) continue;
     h2hRecordsDebug.matchedRows++;
     const p = cell(row, H2H_RECORD_COL.P);
-    if(!parseInt(p, 10)) continue; // hide competitions this team has never played, same as before
+    if(!parseInt(p, 10) && cell(row,H2H_RECORD_COL.COMP).toUpperCase()!=='SD ELIM') continue; // hide competitions this team has never played, same as before
     records.push({
       competition: cell(row, H2H_RECORD_COL.COMP),
       p,
@@ -9564,7 +9564,23 @@ function findH2HRecords(rows, teamName){
       pct: cell(row, H2H_RECORD_COL.WIN_PCT)
     });
   }
-  return records;
+  if(!matchLogRows) return records;
+  const external={competition:"External Cups",p:0,w:0,d:0,l:0};
+  const isExternal=c=>/^(SD ELIM|SOKKAH CUP)$/i.test(c.trim());
+  for(const row of matchLogRows.slice(1)){
+    if(!isExternal(cell(row,MATCH_LOG_COL.COMP)))continue;
+    const a=cell(row,MATCH_LOG_COL.TEAM1).trim().toUpperCase(),b=cell(row,MATCH_LOG_COL.TEAM2).trim().toUpperCase(),winner=cell(row,MATCH_LOG_COL.WINNER).trim().toUpperCase();
+    if((a!==target&&b!==target)||!winner)continue;
+    if(winner!=="DRAW"&&winner!==a&&winner!==b)continue;
+    external.p++;external[winner==="DRAW"?"d":winner===target?"w":"l"]++;
+  }
+  const combined=records.filter(r=>!isExternal(r.competition)&&r.competition.toUpperCase()!=="TOTAL");
+  if(external.p)combined.push(external);
+  const total={competition:"TOTAL",p:0,w:0,d:0,l:0};
+  for(const r of combined)for(const k of ["p","w","d","l"])total[k]+=Number(r[k])||0;
+  for(const r of [external,total])r.pct=r.p?(100*r.w/r.p).toFixed(1)+"%":"0.0%";
+  if(total.p)combined.push(total);
+  return combined;
 }
 
 
@@ -9577,7 +9593,7 @@ function h2hRecordHtml(records){
     </tr></thead><tbody>`;
   records.forEach(r=>{
     html += `<tr>
-      <td style="text-align:left;">${r.competition}</td>
+      <td style="text-align:left;">${r.competition==="External Cups"?'<span title="Includes Sportsdeck Eliminator and Sokkah Cup matches played between Eliza teams.">External Cups ⓘ</span>':r.competition}</td>
       <td>${r.p || "—"}</td>
       <td>${r.w || "—"}</td>
       <td>${r.l || "—"}</td>
@@ -10977,7 +10993,8 @@ const MATCH_LOG_COMP_COLOR = {
   "DIV 3B": "#274e13",
   "FA CUP": "#0a2f85",
   "ECL": "#111111",
-  "SD ELIM": "#b45309"
+  "SD ELIM": "#b45309",
+  "SOKKAH CUP": "#b45309"
 };
 
 function matchLogRowHtml(row, filterTeamRaw, extraColumnHtml, isNew){
