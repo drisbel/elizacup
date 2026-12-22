@@ -18601,7 +18601,7 @@ async function elizaExportCompetitionFixtures(kind){
       <strong class="live-match-score${m.upcoming?' live-match-versus':''}">${m.upcoming?'<span class="upcoming">v</span>':`<span class="${m.wa?'eliza-export-winning-score':''}">${escape(m.sa)}</span><span class="live-score-dash">–</span><span class="${m.wb?'eliza-export-winning-score':''}">${escape(m.sb)}</span>`}</strong>
       <div class="live-match-name live-match-right ${m.wb?'eliza-export-winning-side':''}"><img src="${escape(m.b.logo)}" alt=""><span>${escape(m.b.name)}</span></div>
       </div></summary></details>`).join('');
-   let markup=opts.groups?opts.groups.map(g=>`<div style="grid-column:1/-1;background:#ffdd00;color:#000;text-align:center;font-weight:800;padding:6px 8px">GROUP ${escape(g.key)}</div>${matchMarkup(g.items)}`).join(""):matchMarkup(matches);
+   let markup=opts.groups?opts.groups.map(g=>`<div style="grid-column:1/-1;display:block!important;width:100%!important;min-width:0;box-sizing:border-box;flex:0 0 100%;align-self:stretch!important;justify-self:stretch!important;background:#ffdd00!important;color:#000!important;text-align:center!important;font-weight:800;padding:6px 8px">GROUP ${escape(g.key)}</div>${matchMarkup(g.items)}`).join(""):matchMarkup(matches);
    if(opts.brackets){
      const sections=[];
      root.querySelectorAll('.playoff-banner').forEach(banner=>{
