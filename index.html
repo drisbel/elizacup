@@ -10043,6 +10043,7 @@ function predictionModel(names, rounds, cutoff, divId, history=[]){
   for(const f of games){const d=f.homeScore-f.awayScore;pts[f.i]+=d>0?3:d===0?1:0;pts[f.j]+=d<0?3:d===0?1:0;diff[f.i]+=d;diff[f.j]-=d;for(const [i,v] of [[f.i,f.homeScore],[f.j,f.awayScore]]){h[i].push(v-m);above[i].push(v>m?1:v===m?.5:0);}}
  }
  if(!completed)throw Error('Predictions need at least one completed round.');
+ const total=divId==='d1'?26:23;if(completed+future.length!==total||completed!==Math.min(cutoff-1,total))throw Error('Incomplete fixture schedule: '+completed+' completed and '+future.length+' remaining of '+total+' rounds.');
  const scale=Math.max(5,Math.sqrt(avg(h.flat().map(v=>v*v))));
  const strength=h.map((a,i)=>{const current=.55*avg(a)+.30*avg(a.slice(-3))+.15*(avg(above[i])-.5)*2*scale;const prior=history[i];const w=Number.isFinite(prior)?2/(completed+2):0;return completed/(completed+3)*((1-w)*current+w*prior*scale);});
  const sd=h.map(a=>Math.max(5,Math.sqrt((a.reduce((s,v)=>s+(v-avg(a))**2,0)+4*scale**2)/(a.length+4))));
@@ -10057,7 +10058,7 @@ function predictionModel(names, rounds, cutoff, divId, history=[]){
   names.map((_,i)=>i).sort((a,b)=>p[b]-p[a]||d[b]-d[a]||a-b).forEach((i,j)=>{const o=result[i];o.pts+=p[i];o.rank+=j+1;o.positions[j]++;});
  }
  for(const o of result){o.pts/=N;o.rank/=N;o.current=current.indexOf(o.i)+1;o.positions=o.positions.map(v=>v/N);for(const f of o.fixtures){f.win/=N;f.draw/=N;f.loss/=N;}}
- return {completed,result:result.sort((a,b)=>a.rank-b.rank),N};
+ return {completed,remaining:future.length,result:result.sort((a,b)=>a.rank-b.rank),N};
 }
 async function loadSeasonPredictions(){
  const mount=document.getElementById('statsContainer'),divs=DIVISIONS.filter(d=>d.type==='division');
@@ -10067,17 +10068,17 @@ async function loadSeasonPredictions(){
  async function load(){
  const seq=++request,div=divs.find(d=>d.id===select.value);statsSave('predictionDivision',div.id);out.textContent='Loading predictions…';
  try{
- const [res,control]=await Promise.all([cachedFetch(csvUrlFor(div)),cachedFetch('https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&gid=1180939071&range=AR7:AS16&headers=0&cachebust='+Date.now())]);
+ const [res,control]=await Promise.all([cachedFetch(csvUrlFor(div)+'&range=A3:AR250&headers=0'),cachedFetch('https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&gid=1180939071&range=AR7:AS16&headers=0&cachebust='+Date.now())]);
  if(!res.ok||!control.ok)throw Error('Division or round data unavailable');
  const rows=Papa.parse(await res.text(),{skipEmptyLines:false}).data, labels=liveParseRoundLabels(Papa.parse(await control.text()).data), cutoff=liveRoundNumber(labels[div.id]);
  if(!cutoff)throw Error('Current Round control unavailable');
  const old=[currentDivision,fixturesByRound,standings,knownTeams,fixturesDebug,formRoundLabels];let names,rounds;
- try{currentDivision=div;parseStandings(rows);parseFixtures(rows);names=standings.map(t=>t.team);rounds=Object.keys(fixturesByRound).map(Number).sort((a,b)=>a-b).filter(r=>r<=(div.id==='d1'?26:23)).map(round=>({round,fixtures:fixturesByRound[round]}));}
+ try{currentDivision=div;parseStandings(rows);names=standings.map(t=>t.team);rounds=[];let block;for(const row of rows){const home=String(row[33]||'').trim(),away=String(row[39]||'').trim(),m=home.match(/^ROUND\s*(\d+)$/i);if(m){block={round:+m[1],fixtures:[]};if(block.round<=(div.id==='d1'?26:23))rounds.push(block);else block=null;continue;}if(block&&home&&away){const num=v=>String(v??'').trim()!==''&&Number.isFinite(Number(v))?Number(v):null;block.fixtures.push({home,away,homeScore:num(row[37]),awayScore:num(row[38])});}}}
  finally{[currentDivision,fixturesByRound,standings,knownTeams,fixturesDebug,formRoundLabels]=old;}
  if(names.length!==div.teams)throw Error('Incomplete division roster');
  if(seq!==request||!out.isConnected)return;
  const model=predictionModel(names,rounds,cutoff,div.id), tiers=TIER_CONFIGS[tierGroupFor(div.id)], pct=v=>(100*v).toFixed(1)+'%';
- out.className='';out.innerHTML='<h3 style="background:'+div.color+';color:white;padding:10px;text-align:center">Season Predictions — '+liveEscape(div.label)+'</h3><p>After '+model.completed+' completed rounds · 20,000 simulations · select a team for remaining fixtures.</p><div style="overflow-x:auto"><table class="standings compact" style="width:100%;min-width:620px"><thead><tr><th>Pos</th><th>Team</th><th>Chg</th><th>Pts</th><th>Median+</th><th>1st</th>'+tiers.map(t=>'<th>'+liveEscape(t.label)+'</th>').join('')+'</tr></thead><tbody>'+model.result.map((o,i)=>'<tr><td>'+(i+1)+'</td><td><button type="button" class="round-tab" data-pred-team="'+i+'">'+liveEscape(o.team)+'</button></td><td>'+(o.current-i-1>0?'+':'')+(o.current-i-1)+'</td><td>'+o.pts.toFixed(1)+'</td><td>'+pct(o.median)+'</td><td>'+pct(o.positions[0])+'</td>'+tiers.map((t,j)=>'<td>'+pct(o.positions.slice(j?tiers[j-1].upTo:0,t.upTo).reduce((a,b)=>a+b,0))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><div id="predictionDetail"></div><p style="font-size:12px">Model: median-adjusted season scoring, recent form, median frequency, scoring variation and actual remaining fixtures. Estimates, not guarantees. Historical calibration and boost adjustments not yet included.</p>';
+ out.className='';out.innerHTML='<h3 style="background:'+div.color+';color:white;padding:10px;text-align:center">Season Predictions — '+liveEscape(div.label)+'</h3><p>After '+model.completed+' completed rounds · '+model.remaining+' remaining rounds · 20,000 simulations · select a team for remaining fixtures.</p><div style="overflow-x:auto"><table class="standings compact" style="width:100%;min-width:620px"><thead><tr><th>Pos</th><th>Team</th><th>Chg</th><th>Pts</th><th>Median+</th>'+tiers.map(t=>'<th>'+liveEscape(t.label)+'</th>').join('')+'</tr></thead><tbody>'+model.result.map((o,i)=>'<tr><td>'+(i+1)+'</td><td><button type="button" class="round-tab" data-pred-team="'+i+'">'+liveEscape(o.team)+'</button></td><td>'+(o.current-i-1>0?'+':'')+(o.current-i-1)+'</td><td>'+o.pts.toFixed(1)+'</td><td>'+pct(o.median)+'</td>'+tiers.map((t,j)=>'<td>'+pct(o.positions.slice(j?tiers[j-1].upTo:0,t.upTo).reduce((a,b)=>a+b,0))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><div id="predictionDetail"></div><p style="font-size:12px">Model: median-adjusted season scoring, recent form, median frequency, scoring variation and actual remaining fixtures. Estimates, not guarantees. Historical calibration and boost adjustments not yet included.</p>';
  out.querySelectorAll('[data-pred-team]').forEach(b=>b.onclick=()=>{const o=model.result[+b.dataset.predTeam];out.querySelector('#predictionDetail').innerHTML='<h3>'+liveEscape(o.team)+' — Remaining fixtures</h3><p>Expected wins: '+o.fixtures.reduce((s,f)=>s+f.win,0).toFixed(1)+'</p><div style="overflow-x:auto"><table class="standings compact"><thead><tr><th>Round</th><th>Opponent</th><th>Win</th><th>Draw</th><th>Loss</th></tr></thead><tbody>'+o.fixtures.map(f=>'<tr><td>'+f.round+'</td><td>'+liveEscape(f.opp)+'</td><td>'+pct(f.win)+'</td><td>'+pct(f.draw)+'</td><td>'+pct(f.loss)+'</td></tr>').join('')+'</tbody></table></div><h3>Finishing position probabilities</h3><p>'+o.positions.map((p,i)=>(i+1)+': '+pct(p)).join(' · ')+'</p>';});
  }catch(e){if(seq===request&&out.isConnected)out.textContent='Predictions unavailable: '+e.message;}
  }
