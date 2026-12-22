@@ -5961,7 +5961,7 @@ function parseSokkahCupRows(rows,exportRows){
  const num=v=>v!==''&&Number.isFinite(Number(v.replace(/,/g,'')))?Number(v.replace(/,/g,'')):null;
  sokkahCupData=rows.slice(header+1).filter(r=>String(r[0]??'').trim()).map(r=>({name:String(r[0]).trim(),division:divisions.get(liveKey(r[0]))||'—',rounds:sokkahCupRounds.map(n=>({n,opp:val(r,n,'OPPONENT'),rank:val(r,n,'RANK'),for:num(val(r,n,'FOR')),against:num(val(r,n,'AGAINST')),status:val(r,n,'STATUS').toLowerCase(),link:r.map(v=>String(v??'').trim()).find(v=>/^https:\/\/sokkahfantasy\.football\/cup\/ties\/\d+\/\d+$/.test(v)&&v.split('/')[5]===String(n))||''}))}));
  sokkahCupRound=[...sokkahCupRounds].reverse().find(n=>sokkahCupData.some(t=>t.rounds.some(r=>r.n===n&&r.opp)))||sokkahCupRounds[0];
- const cupGw=Number(rows[header+1]?.[h.indexOf('R'+sokkahCupRound+' GW')])||(sokkahCupRound===1?8:0);sokkahCupGameweek=cupGw;sokkahCupLiveRound=(!cupGw||gw<cupGw||gw===cupGw&&!complete)?sokkahCupRound:null;
+ const cupGw=Number(rows[header+1]?.[h.indexOf('R'+sokkahCupRound+' GW')])||(sokkahCupRound===1?8:0);sokkahCupGameweek=cupGw;const activeTies=sokkahCupData.map(t=>t.rounds.find(r=>r.n===sokkahCupRound)).filter(r=>r?.opp&&!/^bye$/i.test(r.opp));const confirmed=activeTies.some(r=>/^(through|knocked out)$/.test(r.status));sokkahCupLiveRound=!confirmed&&(!cupGw||gw<cupGw||gw===cupGw&&!complete)?sokkahCupRound:null;
 }
 function sokkahCupNotice(){return '<div class="sc-score-note" role="note"><strong>* Sokkah Cup scores are not live.</strong><div>Last updated: '+liveEscape(sokkahCupUpdated||'Not yet recorded')+'</div><div>View the matchup on Sokkah for the latest scores.</div></div>';}
 function sokkahLiveRows(){if(!sokkahCupGameweek||sokkahCupGameweek!==liveRoundNumber(liveCurrentRound))return [];return sokkahCupData.map(t=>({...t,r:t.rounds.find(r=>r.n===sokkahCupRound)})).filter(t=>t.r?.opp&&!/^bye$/i.test(t.r.opp)&&!t.rounds.some(q=>q.n<sokkahCupRound&&sokkahCupResult(q)==='lost'));}
@@ -5972,30 +5972,31 @@ function sokkahLiveSection(mine){
  const e=liveEscape;
  return '<section class="live-comp-section"'+(mine?'':' id="live-comp-sokkahcup"')+'><h3 class="live-comp-heading"><img src="logo/sokkahlogo.png" alt=""><a class="live-comp-title-link" href="#sokkahcup">Sokkah Cup</a><small>Round '+sokkahCupRound+'</small></h3><div class="live-match-grid">'+rows.map(t=>{
  const r=t.r,has=r.for!=null&&r.against!=null,provisional=sokkahCupRound===sokkahCupLiveRound;
- const result=has?(r.for>r.against?(provisional?'Ahead':'Advanced'):r.for<r.against?(provisional?'Behind':'Eliminated'):'Tied'):'Pending';
+ const outcome=sokkahCupDisplayResult(r,provisional);const result=({won:'Won',lost:'Lost',ahead:'Leading',behind:'Behind',tie:'Tied',pending:'Pending'})[outcome];
  const opponent=sokkahCupData.find(x=>liveKey(x.name)===liveKey(r.opp));
  const logo=n=>'<img src="logo/'+e(teamLogoSlug(n))+'.png" alt="" onerror="this.style.display=\'none\'">';
- return '<details class="live-match sc-live-match"><summary class="live-match-summary"><div class="live-match-head" style="background:#176b58;color:white"><div class="live-match-name live-match-left"><span>'+e(t.name)+'</span>'+logo(t.name)+'</div><strong class="live-match-score"><span>'+e(r.for??'—')+'</span><span class="live-score-dash">–</span><span>'+e(r.against??'—')+(r.for!=null||r.against!=null?'*':'')+'</span></strong><div class="live-match-name live-match-right">'+(opponent?logo(opponent.name):'')+'<span>'+e(r.opp)+'</span></div></div></summary>'+sokkahCupNotice()+'<div class="sc-live-footer"><span class="sc-result sc-'+(has?(r.for>r.against?'ahead':r.for<r.against?'behind':'tie'):'pending')+'">'+result+'</span>'+(r.link?'<a href="'+e(r.link)+'" target="_blank" rel="noopener noreferrer">View matchup ↗</a>' :'')+'</div></details>';
+ return '<details class="live-match sc-live-match"><summary class="live-match-summary"><div class="live-match-head" style="background:#176b58;color:white"><div class="live-match-name live-match-left"><span>'+e(t.name)+'</span>'+logo(t.name)+'</div><strong class="live-match-score"><span>'+e(r.for??'—')+'</span><span class="live-score-dash">–</span><span>'+e(r.against??'—')+(r.for!=null||r.against!=null?'*':'')+'</span></strong><div class="live-match-name live-match-right">'+(opponent?logo(opponent.name):'')+'<span>'+e(r.opp)+'</span></div></div></summary>'+sokkahCupNotice()+'<div class="sc-live-footer"><span class="sc-result sc-'+outcome+'">'+result+'</span>'+(r.link?'<a href="'+e(r.link)+'" target="_blank" rel="noopener noreferrer">View matchup ↗</a>' :'')+'</div></details>';
  }).join('')+'</div></section>';
 }
 function sokkahCupResult(r){
  if(!r)return 'pending';
- if(/^(won|win|advanced|bye|qualified)$/.test(r.status)||/^bye$/i.test(r.opp))return 'won';
- if(/^(lost|loss|eliminated)$/.test(r.status))return 'lost';
+ if(/^(won|win|advanced|bye|qualified|through)$/.test(r.status)||/^bye$/i.test(r.opp))return 'won';
+ if(/^(lost|loss|eliminated|knocked out)$/.test(r.status))return 'lost';
  if(/^(live|pending|scheduled)$/.test(r.status))return 'pending';
  if(r.for===null||r.against===null)return 'pending';
  return r.for>r.against?'won':r.for<r.against?'lost':'tie';
 }
+function sokkahCupDisplayResult(r,provisional){if(!r)return 'pending';if(/^(through|won|win|advanced|qualified|bye|knocked out|lost|loss|eliminated)$/.test(r.status)||/^bye$/i.test(r.opp))return sokkahCupResult(r);return provisional?(r.for==null||r.against==null?'pending':r.for>r.against?'ahead':r.for<r.against?'behind':'tie'):sokkahCupResult(r);}
 function renderSokkahCup(){
  const el=document.getElementById('sokkahCupContent');el.className='';
  const provisional=sokkahCupRound===sokkahCupLiveRound;
- const all=sokkahCupData.map(t=>{const r=t.rounds.find(r=>r.n===sokkahCupRound);const out=t.rounds.some(q=>q.n<sokkahCupRound&&sokkahCupResult(q)==='lost');return {...t,r,result:out?'out':provisional&&!/^bye$/i.test(r?.opp||'')?(r?.for==null||r?.against==null?'pending':r.for>r.against?'ahead':r.for<r.against?'behind':'tie'):sokkahCupResult(r)};});
+ const all=sokkahCupData.map(t=>{const r=t.rounds.find(r=>r.n===sokkahCupRound);const out=t.rounds.some(q=>q.n<sokkahCupRound&&sokkahCupResult(q)==='lost');return {...t,r,result:out?'out':sokkahCupDisplayResult(r,provisional)};});
  const elizaNames=new Set(all.map(t=>liveKey(t.name)));const isNonEliza=t=>/\(\s*NON[- ]ELIZA\s*\)\s*$/i.test(t.r?.opp||'');const isDerby=t=>!!t.r?.opp&&!isNonEliza(t)&&elizaNames.has(liveKey(t.r.opp))&&liveKey(t.name)!==liveKey(t.r.opp);
  const count=k=>all.filter(t=>t.result===k).length;
  const alive=all.length-count('lost')-count('out');
  const divs=['D1','2A','2B','3A','3B'];const divColors={D1:'#28427c','2A':'#bc3532','2B':'#990000','3A':'#6aa84f','3B':'#274e13'};
  const esc=liveEscape;
- const label={won:'Advanced',lost:'Eliminated',out:'Eliminated',pending:'Pending',tie:provisional?'Tied':'Tie pending',ahead:'Ahead',behind:'Behind'};
+ const label={won:'Won',lost:'Lost',out:'Eliminated',pending:'Pending',tie:provisional?'Tied':'Tie pending',ahead:'Leading',behind:'Behind'};
  if(!provisional&&['ahead','behind'].includes(sokkahCupFilter)||provisional&&sokkahCupFilter==='won')sokkahCupFilter='all';
  const filtered=all.filter(t=>(sokkahCupDivision==='all'||t.division===sokkahCupDivision)&&(sokkahCupFilter==='all'||(sokkahCupFilter==='derby'?isDerby(t):sokkahCupFilter==='alive'?!['lost','out'].includes(t.result):sokkahCupFilter==='eliminated'?['lost','out'].includes(t.result):t.result===sokkahCupFilter)));
  const card=(n,l)=>'<div class="sc-stat"><strong>'+n+'</strong><small>'+l+'</small></div>';
