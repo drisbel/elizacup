@@ -5269,7 +5269,7 @@ const LIVE_COMPETITIONS=[
 ];
 function liveCompetitionId(label){
  const key=String(label||'').toLowerCase().replace(/[^a-z0-9]/g,'');
- const names={d1:['division1','div1','eliza','elizacup','eliza1'],d2a:['division2a','div2a'],d2b:['division2b','div2b'],d3a:['division3a','div3a'],d3b:['division3b','div3b'],facup:['facup','elizafacup'],ecl:['ecl','elizachampionsleague','championsleague']};
+ const names={d1:['division1','div1','eliza','elizacup','eliza1'],d2a:['division2a','div2a'],d2b:['division2b','div2b'],d3a:['division3a','div3a'],d3b:['division3b','div3b'],facup:['facup','elizafacup'],ecl:['ecl','elizachampionsleague','championsleague'],sokkahcup:['sokkahcup']};
  return Object.keys(names).find(id=>names[id].includes(key))||null;
 }
 function liveParseRoundLabels(rows){
@@ -5923,14 +5923,14 @@ async function loadLiveCentre(){
  const ranges={d1:['D8:P14',13],d2a:['D17:P22',13],d2b:['D25:P30',13],d3a:['D33:P39',13],d3b:['D42:P48',13],facup:['Y10:AH41',10],ecl:['Y44:AH49',10]};
  const fetchFixtureBlocks=async()=>{
   const entries=await Promise.all(Object.entries(ranges).map(async([key,[range,width]])=>[key,await fetchGridRange(range,width)]));
-  const [round,roundLabels]=await Promise.all([fetchGridRange('X5:X5',1),fetchGridRange('AR7:AS15',2)]);
+  const [round,roundLabels]=await Promise.all([fetchGridRange('X5:X5',1),fetchGridRange('AR7:AS16',2)]);
   liveCurrentRound=String(round[0]?.[0]||'').trim();
   liveRoundLabels=liveParseRoundLabels(roundLabels);
   return Object.fromEntries(entries);
  };
  try{
   const [teams,fixtures,dated,cup]=await Promise.all([fetchSheet(LIVE_EXPORT_SHEET),fetchFixtureBlocks(),fetchSheet('A-League Fixture NEW').catch(e=>{console.warn('Fixture dates unavailable',e);return [];}),fetch('https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/export?format=csv&gid=1852911303&cachebust='+Date.now()).then(async r=>{if(!r.ok)throw Error('Cup unavailable');return Papa.parse(await r.text(),{skipEmptyLines:false}).data;}).catch(()=>[])]);
- sokkahCupGameweek=0;try{if(cup.length)parseSokkahCupRows(cup,teams);}catch(e){console.warn('Cup unavailable',e);sokkahCupGameweek=0;}
+ sokkahCupGameweek=0;try{if(cup.length)parseSokkahCupRows(cup,teams,liveRoundNumber(liveRoundLabels.sokkahcup));}catch(e){console.warn('Cup unavailable',e);sokkahCupGameweek=0;}
   liveLoadDatedFixtures(dated);
   liveExportTeams=liveApplyScoreOverrides(parseLiveExport(teams),await liveReadScoreOverrides());liveFixtures=parseLiveFixtures(fixtures);liveUpdateRoundScoringState();renderLiveCentre();if(liveExportTeams.some(t=>t.players.some(p=>p.scoreOverride))){const notice=document.createElement('div');notice.className='state-msg';notice.textContent='Temporary player score corrections active — pending official Sokkah updates.';el.prepend(notice);}liveApplyPendingCompetitionJump();
   setStatus('Live scores loaded — '+new Date().toLocaleString());
@@ -5949,7 +5949,7 @@ async function loadSokkahCup(){
  renderSokkahCup();setStatus('Cup tracker updated');
  }catch(e){el.className='state-msg error';el.textContent='Unable to load Sokkah Cup: '+e.message;setStatus('Cup data unavailable',false);}
 }
-function parseSokkahCupRows(rows,exportRows){
+function parseSokkahCupRows(rows,exportRows,controlledRound=null){
  sokkahCupUpdated=String(rows[0]?.[1]||'').trim();
  const header=rows.findIndex(r=>String(r[0]).trim().toUpperCase()==='TEAM'&&r.some(v=>/^R1 OPPONENT$/i.test(String(v).trim())));
  if(header<0)throw Error('Cup headers not found');
@@ -5960,11 +5960,11 @@ function parseSokkahCupRows(rows,exportRows){
  const val=(r,n,k)=>String(r[h.indexOf('R'+n+' '+k)]??(k==='STATUS'&&n===1?r[h.indexOf('RESULT')]:null)??'').trim();
  const num=v=>v!==''&&Number.isFinite(Number(v.replace(/,/g,'')))?Number(v.replace(/,/g,'')):null;
  sokkahCupData=rows.slice(header+1).filter(r=>String(r[0]??'').trim()).map(r=>({name:String(r[0]).trim(),division:divisions.get(liveKey(r[0]))||'—',rounds:sokkahCupRounds.map(n=>({n,opp:val(r,n,'OPPONENT'),rank:val(r,n,'RANK'),for:num(val(r,n,'FOR')),against:num(val(r,n,'AGAINST')),status:val(r,n,'STATUS').toLowerCase(),link:r.map(v=>String(v??'').trim()).find(v=>/^https:\/\/sokkahfantasy\.football\/cup\/ties\/\d+\/\d+$/.test(v)&&v.split('/')[5]===String(n))||''}))}));
- sokkahCupRound=[...sokkahCupRounds].reverse().find(n=>sokkahCupData.some(t=>t.rounds.some(r=>r.n===n&&r.opp)))||sokkahCupRounds[0];
- const cupGw=Number(rows[header+1]?.[h.indexOf('R'+sokkahCupRound+' GW')])||(sokkahCupRound===1?8:0);sokkahCupGameweek=cupGw;const activeTies=sokkahCupData.map(t=>t.rounds.find(r=>r.n===sokkahCupRound)).filter(r=>r?.opp&&!/^bye$/i.test(r.opp));const confirmed=activeTies.some(r=>/^(through|knocked out)$/.test(r.status));sokkahCupLiveRound=!confirmed&&(!cupGw||gw<cupGw||gw===cupGw&&!complete)?sokkahCupRound:null;
+ sokkahCupRound=controlledRound||[...sokkahCupRounds].reverse().find(n=>sokkahCupData.some(t=>t.rounds.some(r=>r.n===n&&r.opp)))||sokkahCupRounds[0];
+ const cupGw=Number(rows[header+1]?.[h.indexOf('R'+sokkahCupRound+' GW')])||(sokkahCupRound===1?8:0);sokkahCupGameweek=cupGw;const activeTies=sokkahCupData.map(t=>t.rounds.find(r=>r.n===sokkahCupRound)).filter(r=>r?.opp&&!/^bye$/i.test(r.opp));const confirmed=activeTies.some(r=>/^(through|knocked out)$/.test(r.status));sokkahCupLiveRound=!confirmed&&(controlledRound||!cupGw||gw<cupGw||gw===cupGw&&!complete)?sokkahCupRound:null;
 }
 function sokkahCupNotice(){if(sokkahCupRound!==sokkahCupLiveRound)return '';return '<div class="sc-score-note" role="note"><strong>* Sokkah Cup scores are not live.</strong><div>Last updated: '+liveEscape(sokkahCupUpdated||'Not yet recorded')+'</div><div>View the matchup on Sokkah for the latest scores.</div></div>';}
-function sokkahLiveRows(){if(!sokkahCupGameweek||sokkahCupGameweek!==liveRoundNumber(liveCurrentRound))return [];return sokkahCupData.map(t=>({...t,r:t.rounds.find(r=>r.n===sokkahCupRound)})).filter(t=>t.r?.opp&&!/^bye$/i.test(t.r.opp)&&!t.rounds.some(q=>q.n<sokkahCupRound&&sokkahCupResult(q)==='lost'));}
+function sokkahLiveRows(){if(!liveRoundLabels.sokkahcup||liveRoundNumber(liveRoundLabels.sokkahcup)!==sokkahCupRound)return [];return sokkahCupData.map(t=>({...t,r:t.rounds.find(r=>r.n===sokkahCupRound)})).filter(t=>t.r?.opp&&!/^bye$/i.test(t.r.opp)&&!t.rounds.some(q=>q.n<sokkahCupRound&&sokkahCupResult(q)==='lost'));}
 function sokkahLiveSection(mine){
  const q=liveKey(mine?myTeamName:liveTeamSearch);if(mine&&!q)return '';
  const rows=sokkahLiveRows().filter(t=>mine?liveKey(t.name)===q:!q||liveKey(t.name).includes(q)||liveKey(t.r.opp).includes(q));
