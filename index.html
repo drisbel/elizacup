@@ -7153,13 +7153,15 @@ async function exportRoundPreview(){
 
 // Export the currently visible league table or selected round, with both layout styles.
 async function exportDivisionImage(kind, style){
-  if(currentDivision.type !== 'division') return;
+  const isEclTable=kind==='ecl-table';
+  if(isEclTable) kind='table';
+  if(currentDivision.type !== (isEclTable?'ecl':'division')) return;
   if(typeof html2canvas !== 'function') { alert('Image exporter could not load. Check your connection and try again.'); return; }
-  const source=document.getElementById(kind==='table'?'tableContainer':'fixtureContainer');
+  const source=document.getElementById(isEclTable?'eclGroupTables':kind==='table'?'tableContainer':'fixtureContainer');
   if(!source || !source.querySelector(kind==='table'?'table':' .fixture-card')) { alert('Please wait for the division data to load.'); return; }
-  const label=currentDivision.id==='d1'?'Division 1':currentDivision.label;
+  const label=isEclTable?'Eliza Champions League':currentDivision.id==='d1'?'Division 1':currentDivision.label;
   const round=document.querySelector('#roundTabs .round-tab.active')?.textContent?.trim()||'Fixtures';
-  const title=kind==='table'?'League Table':round;
+  const title=isEclTable?'Group Tables':kind==='table'?'League Table':round;
   const outer=document.createElement('div');
   outer.className='export-image-stage '+(style==='social'?'export-social':'export-exact');
   outer.style.cssText='position:fixed;left:-12000px;top:0;width:'+(style==='social'?'1300':'1190')+'px;box-sizing:border-box;z-index:-1;';
@@ -7307,14 +7309,15 @@ async function exportDivisionImage(kind, style){
     const nextMeasure=document.createElement('canvas').getContext('2d');
     nextMeasure.font="23px Barlow, sans-serif";
     const nextExportWidth=Math.max(300,Math.ceil(Math.max(0,...Array.from(clone.querySelectorAll('table.league-standings tbody td.next-opp')).map(td=>nextMeasure.measureText(td.textContent.trim()).width))+36));
-    outer.style.width=(style==='social'?1940:1870)+(nextExportWidth-300)+'px';
+    const eclStatusWidth=isEclTable?Math.max(290,Math.ceil(Math.max(0,...Array.from(clone.querySelectorAll('table.league-standings tbody td:last-child')).map(td=>nextMeasure.measureText(td.textContent.trim()).width))+64)):0;
+    outer.style.width=(style==='social'?1940:1870)+(nextExportWidth-300)+(isEclTable?eclStatusWidth-92:0)+'px';
     clone.querySelectorAll('table.league-standings').forEach(table=>{
       table.style.setProperty('table-layout','fixed','important');
       table.style.setProperty('border','0','important');
       table.style.setProperty('box-shadow','none','important');
       table.style.setProperty('border-collapse','collapse','important');
       table.querySelectorAll('tr').forEach(tr=>Array.from(tr.children).forEach((cell,i)=>{
-        const widths=[72,92,520,95,85,85,85,105,105,110,150,nextExportWidth];
+        const widths=[72,isEclTable?0:92,520,95,85,85,85,105,105,110,150,nextExportWidth,...(isEclTable?[eclStatusWidth]:[])];
         cell.style.setProperty('width',widths[i]+'px','important');
         cell.style.setProperty('min-width',widths[i]+'px','important');
         cell.style.setProperty('max-width',widths[i]+'px','important');
@@ -7350,6 +7353,18 @@ async function exportDivisionImage(kind, style){
         el.style.setProperty('font-size','9px','important');
         el.style.setProperty('line-height','1','important');
       });
+    });
+  }
+  if(isEclTable){
+    // The hidden CHG column keeps the shared export's column indexes stable.
+    clone.querySelectorAll('.ecl-no-change').forEach(el=>el.style.setProperty('display','none','important'));
+    clone.querySelectorAll('.section-head').forEach(head=>{
+      head.style.cssText='margin:0!important;padding:10px 16px!important;background:#ffdd00!important;color:#111!important;display:block!important;text-align:center!important;border:0!important;';
+      const heading=head.querySelector('h3');
+      if(heading) heading.style.cssText="font-family:'Barlow Condensed',sans-serif;font-size:30px!important;font-weight:800!important;line-height:1.2!important;margin:0!important;color:#111!important;letter-spacing:.04em!important;text-align:center!important;";
+    });
+    clone.querySelectorAll('table.league-standings tr > :last-child').forEach(el=>{
+      el.style.setProperty('font-size',el.tagName==='TH'?'25px':'23px','important');
     });
   }
   body.appendChild(clone);outer.appendChild(body);
@@ -8386,7 +8401,7 @@ function renderECL(){
     return;
   }
   container.className = "";
-  container.innerHTML = eclGroups.map(eclGroupTableHtml).join("") + eclQualifiersTableHtml() + eclFixturesHtml();
+  container.innerHTML = (eclGroups.length ? '<div class="section-head"><h2>Group Tables</h2><div class="social-export-actions"><button type="button" class="social-export-download" onclick="exportDivisionImage(\'ecl-table\',\'social\')" title="Download ECL group tables PNG" aria-label="Download ECL group tables PNG"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"/></svg></button></div></div><div id="eclGroupTables">' + eclGroups.map(eclGroupTableHtml).join("") + '</div>' : "") + eclQualifiersTableHtml() + eclFixturesHtml();
   document.getElementById('eclUpdated').textContent = eclGroups.length + " groups";
   hydrateEclHistoricalH2H(container);
 }
