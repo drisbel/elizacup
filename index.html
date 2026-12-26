@@ -10045,10 +10045,96 @@ function openDivisionLuckDetails(index){
 }
 document.addEventListener('click',e=>{const btn=e.target.closest('[data-division-luck]');if(btn)openDivisionLuckDetails(btn.dataset.divisionLuck);});
 
+
+function loadAskEliza(){
+ const mount=document.getElementById('statsContainer');
+ mount.className='stats-overview';
+ const examples=['Who has scored the most points this season?','Who has the most wins in Division 1?','Who has the best record against Kallo FC?','Compare Kallo FC and Sauce FC','Who has the best recent form?','Who has the most External Cups wins?'];
+ mount.innerHTML='<section class="stats-overview-card"><h3>Ask Eliza · Beta</h3><p>Ask about recorded results, scoring, form or head-to-head records. Free statistical search — no AI service.</p><form id="askElizaForm" style="display:flex;gap:8px;flex-wrap:wrap"><input id="askElizaInput" aria-label="Your statistical question" placeholder="Ask a question about Eliza..." style="flex:1;min-width:180px;padding:12px;border:1px solid #999;border-radius:6px;background:var(--card-bg,transparent);color:inherit;font:inherit" maxlength="250" required><button class="round-tab active" type="submit">Ask</button></form><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">'+examples.map((q,i)=>'<button type="button" class="round-tab" data-ask="'+i+'">'+liveEscape(q)+'</button>').join('')+'</div><div id="askElizaAnswer" aria-live="polite" style="margin-top:18px"></div></section>';
+ const input=mount.querySelector('#askElizaInput'),answer=mount.querySelector('#askElizaAnswer');
+ let dataPromise=null,request=0;
+ const ask=async()=>{
+  const q=input.value.trim();if(!q)return;
+  const token=++request;answer.textContent='Loading recorded results…';
+  try{
+   if(!dataPromise)dataPromise=cachedFetch(matchLogCsvUrlFor()).then(async r=>{if(!r.ok)throw Error('Match log unavailable');return Papa.parse(await r.text(),{skipEmptyLines:true}).data.slice(1);}).catch(e=>{dataPromise=null;throw e;});
+   const rows=await dataPromise;if(token!==request||!answer.isConnected)return;
+   answer.innerHTML=askElizaAnswer(q,rows);
+  }catch(e){if(token===request&&answer.isConnected)answer.textContent='Could not load the match log. Please try again.';}
+ };
+ mount.querySelector('form').onsubmit=e=>{e.preventDefault();ask();};
+ mount.querySelectorAll('[data-ask]').forEach(b=>b.onclick=()=>{input.value=examples[Number(b.dataset.ask)];ask();});
+}
+function askElizaAnswer(question,rows){
+ const esc=liveEscape,norm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
+ const q=norm(question),names=[...new Set(rows.flatMap(r=>[cell(r,4),cell(r,6)]).filter(Boolean))].sort((a,b)=>b.length-a.length);
+ const found=[];let remaining=' '+q+' ';
+ for(const name of names){const k=' '+norm(name)+' ';if(k.trim().length>2&&remaining.includes(k)){found.push(name);remaining=remaining.replace(k,' ');}}
+ const unsupported=/\b(CAPTAIN|CAPTAINCY|CAPTAINS|TRANSFER|TRANSFERS|BENCH|GOALKEEPER|BOOST|BOOSTS|PLAYER|PLAYERS|SQUAD|LUCK|UNLUCKIEST|LUCKIEST|PREDICT|PREDICTION|WHY|STREAK|STREAKS|OWNERSHIP)\b/.test(remaining);
+ const help='<p>This beta cannot answer that question yet. Try asking about points scored, wins, losses, win percentage, recent form or head-to-head records.</p>';
+ if(unsupported)return help;
+ const compare=/\b(COMPARE|VERSUS|VS|AGAINST|HEAD TO HEAD|H2H)\b/.test(remaining);
+ const against=/\b(AGAINST|VERSUS|VS|HEAD TO HEAD|H2H)\b/.test(remaining);
+ const recent=/\b(RECENT|FORM|LAST \d+ (ROUNDS|GAMES|MATCHES|WEEKS))\b/.test(remaining);
+ const scoring=/\b(SCORE|SCORED|SCORING|POINTS|AVERAGE)\b/.test(remaining);
+ const losses=/\b(LOSS|LOSSES|LOST|DEFEATS)\b/.test(remaining);
+ const draws=/\b(DRAW|DRAWS|DRAWN)\b/.test(remaining);
+ const pct=/\b(PERCENTAGE|RATE|PERCENT|BEST RECORD|WORST RECORD)\b/.test(remaining);
+ const wins=/\b(WIN|WINS|WON|RECORD|RECORDS)\b/.test(remaining);
+ if(!compare&&!recent&&!scoring&&!losses&&!draws&&!pct&&!wins)return help;
+ if(compare&&!found.length)return '<p>Please include a team name for a comparison.</p>';
+ if(/\b(COMPARE|VERSUS|VS)\b/.test(remaining)&&found.length<2)return '<p>Please include two full team names to compare.</p>';
+ const seasons=[...new Set(rows.map(r=>cell(r,1)).filter(Boolean))].sort();
+ let season=seasons[seasons.length-1],all=/\b(ALL TIME|EVER|HISTORICAL|ALL SEASONS)\b/.test(remaining);
+ const explicit=question.match(/\b(?:20)?(\d{2})\s*[\/-]\s*(?:20)?(\d{2})\b/);
+ if(explicit){season=seasons.find(s=>norm(s)===norm(explicit[1]+'/'+explicit[2]))||explicit[1]+'/'+explicit[2];all=false;}
+ else if(/\bLAST SEASON\b/.test(remaining)){season=seasons[seasons.length-2];all=false;}
+ else if(against&&!/\bTHIS SEASON\b/.test(remaining))all=true;
+ let comp=null,label='All competitions';
+ const div=remaining.match(/\b(?:DIVISION|DIV|D)\s*([123])\s*([ABC])?\b/);
+ if(div){const d=div[1],sub=div[2];comp=c=>d==='1'?/^(ELIZA|ELIZA CUP|DIV 1)$/.test(c):sub?c==='DIV '+d+sub:c==='DIV '+d||c.startsWith('DIV '+d);label='Division '+d+(sub||'');}
+ else if(/\b(EXTERNAL CUPS|SD ELIM|SPORTSDECK ELIMINATOR|SOKKAH CUP)\b/.test(remaining)){comp=c=>/^(SD ELIM|SOKKAH CUP)$/.test(c);label='External Cups';if(/\bSOKKAH CUP\b/.test(remaining)){comp=c=>c==='SOKKAH CUP';label='Sokkah Cup';}else if(/\b(SD ELIM|SPORTSDECK ELIMINATOR)\b/.test(remaining)){comp=c=>c==='SD ELIM';label='Sportsdeck Eliminator';}}
+ else if(/\bFA CUP\b/.test(remaining)){comp=c=>c==='FA CUP';label='FA Cup';}
+ else if(/\b(ECL|CHAMPIONS LEAGUE)\b/.test(remaining)){comp=c=>c==='ECL';label='ECL';}
+ else if(scoring||recent){comp=c=>/^(ELIZA|ELIZA CUP|DIV [123][ABC]?)$/.test(c);label='Division matches';}
+ const last=remaining.match(/\bLAST (\d+) (?:ROUNDS|GAMES|MATCHES|WEEKS)\b/),n=last?Math.max(1,Math.min(100,Number(last[1]))):3;
+ const round=remaining.match(/\b(?:ROUND|GW|GAMEWEEK) (\d+)\b/);
+ const selected=rows.filter(r=>{
+  if(!all&&cell(r,1)!==season)return false;
+  if(comp&&!comp(cell(r,2).toUpperCase()))return false;
+  if(round&&norm(cell(r,3))!=='R'+round[1]&&norm(cell(r,3))!=='ROUND '+round[1])return false;
+  if((scoring||recent)&&!/^R\d+$/i.test(cell(r,3))&&label==='Division matches')return false;
+  return cell(r,5)!==''&&cell(r,7)!==''&&Number.isFinite(Number(cell(r,5)))&&Number.isFinite(Number(cell(r,7)))&&!!cell(r,8);
+ });
+ const map=new Map(),seen=new Set();
+ for(const r of selected){
+  const a=cell(r,4),b=cell(r,6),x=Number(cell(r,5)),y=Number(cell(r,7)),winner=norm(cell(r,8));
+  if(!a||!b||!['DRAW',norm(a),norm(b)].includes(winner))continue;
+  const key=JSON.stringify([cell(r,1),cell(r,2),cell(r,3),...[a,b].sort(),a<b?x:y,a<b?y:x]);if(seen.has(key))continue;seen.add(key);
+  if(against&&found.length===1&&a!==found[0]&&b!==found[0])continue;
+  if(against&&found.length>=2&&!(found.includes(a)&&found.includes(b)))continue;
+  for(const [team,opp,score,conceded] of [[a,b,x,y],[b,a,y,x]]){
+   if(against&&found.length===1&&team===found[0])continue;
+   if(!against&&found.length&&!found.includes(team))continue;
+   if(!map.has(team))map.set(team,[]);
+   map.get(team).push({score,conceded,result:winner==='DRAW'?'d':winner===norm(team)?'w':'l'});
+  }
+ }
+ const stats=[...map].map(([team,games])=>{if(recent)games=games.slice(-n);const t={team,p:games.length,w:0,d:0,l:0,points:0,against:0};for(const g of games){t[g.result]++;t.points+=g.score;t.against+=g.conceded;}t.pct=100*t.w/t.p;t.avg=t.points/t.p;return t;});
+ if(!stats.length)return '<p>No matching completed results were found. Try another team, season or competition.</p>';
+ const metric=losses?'l':draws?'d':pct?'pct':scoring?(/\bAVERAGE\b/.test(remaining)?'avg':'points'):recent?'avg':against?'pct':'w';
+ const low=/\b(WORST|LEAST|FEWEST|LOWEST)\b/.test(remaining);
+ stats.sort((a,b)=>(low?1:-1)*(a[metric]-b[metric])||b.p-a.p||a.team.localeCompare(b.team));
+ const metricName={l:'losses',d:'draws',pct:'win percentage',avg:'average points per match',points:'points scored',w:'wins'}[metric];
+ const fmt=(v,k)=>k==='pct'?v.toFixed(1)+'%':k==='avg'?v.toFixed(1):String(v);
+ const lead=stats[0],limit=remaining.match(/\bTOP (\d+)\b/),count=limit?Math.max(1,Math.min(66,Number(limit[1]))):10;
+ return '<h3>'+esc(metricName.charAt(0).toUpperCase()+metricName.slice(1))+'</h3><p>'+esc([all?'All-time':season,label,recent?'Last '+n+' recorded matches per team':'',round?'Round '+round[1]:'',against?'Against '+found.join(' / '):''].filter(Boolean).join(' · '))+'</p><p><strong>'+esc(lead.team)+'</strong> '+(stats.length>1?'ranks first in this result with ':'recorded ')+esc(fmt(lead[metric],metric))+' '+esc(metricName)+'.</p><div class="table-wrap"><table class="standings compact"><thead><tr><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>For</th><th>Against</th><th>Avg</th><th>Win %</th></tr></thead><tbody>'+stats.slice(0,count).map(t=>'<tr><td style="text-align:left">'+esc(t.team)+'</td>'+['p','w','d','l','points','against','avg','pct'].map(k=>'<td>'+esc(fmt(t[k],k))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p style="font-size:12px;opacity:.8">Source: Match Log · Recorded completed matches only. Scoring defaults to regular division fixtures; form uses the latest recorded matches, not gameweek-adjusted scores. Historical names are treated separately. Showing '+Math.min(count,stats.length)+' of '+stats.length+' teams.</p>';
+}
+
 function renderStatsPage(){
   const toggleEl = document.getElementById('statsViewToggle');
   const groups = [
-    {label:'Overview',tabs:[['overview','Overview']]},
+    {label:'Overview',tabs:[['overview','Overview'],['askeliza','Ask Eliza (Beta)']]},
     {label:'Fantasy',tabs:[['ownership','Player Ownership'],['tradeusage','Trades & Boosts'],['tradesweek','Trades of the Week'],['transferimpact','Transfer Impact'],['transfers','Transfers']]},
     {label:'Competitions',tabs:[['divisionstats','Division Statistics'],['alternative','Alternative Fixtures'],['streaks','Streaks']]},
     {label:'History & Records',tabs:[['allroddy','All-Time Roddy'],['matchlog','Match Log'],['records','Records']]}
@@ -10060,6 +10146,7 @@ function renderStatsPage(){
   toggleEl.style.display='block';
   toggleEl.innerHTML='<div class="stats-category-row">'+groups.map(g=>'<button class="round-tab'+(g===group?' active':'')+'" data-tab="'+(g.tabs.some(t=>t[0]===statsSaved('group.'+g.label,''))?statsSaved('group.'+g.label,''):g.tabs[0][0])+'">'+g.label+'</button>').join('')+'</div>'+(group.tabs.length>1?'<div class="stats-subcategory-row">'+group.tabs.map(t=>'<button class="round-tab'+(t[0]===statsActiveTab?' active':'')+'" data-tab="'+t[0]+'">'+t[1]+'</button>').join('')+'</div>':'');
   toggleEl.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{statsActiveTab=btn.dataset.tab;renderStatsPage();});
+  if(statsActiveTab==="askeliza"){document.getElementById("statsHeading").textContent="Ask Eliza";document.getElementById("statsSubheading").textContent="Search Eliza statistics in your own words";loadAskEliza();return;}
   if(statsActiveTab==='overview'){
     document.getElementById('statsHeading').textContent='Statistics';
     document.getElementById('statsSubheading').textContent='Explore Eliza Cup statistics';
