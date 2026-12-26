@@ -15105,7 +15105,7 @@ function renderSideLeagueContent(){
     </div>`;
 
   if(sideLeagueActiveDiv === "overallcup"){
-    el.innerHTML = `${winnersHtml}${toggleHtml}<div class="section-head"><h2>FPL Overall Cup</h2></div><div id="fplOverallCupContent" class="state-msg">Loading cup…</div>`;
+    el.innerHTML = `${winnersHtml}${toggleHtml}<div class="section-head"><h2>FPL Overall Cup</h2><a class="round-tab" style="text-decoration:none;white-space:nowrap;margin-left:auto" href="https://script.google.com/macros/s/AKfycbx1mlX0ZdmvWQe0Odi0fejsqNkUXp82f_PguHElT1dvcQGS6Oq4sU7ET8hf18vcSTWm9w/exec?competition=overall&amp;action=fplRefresh" target="_blank" rel="noopener noreferrer">↻ Refresh Scores</a></div><div id="fplOverallCupContent" class="state-msg">Loading cup…</div>`;
     el.querySelectorAll('#sideLeagueDivToggle .round-tab').forEach(btn=>btn.onclick=()=>{if(sideLeagueActiveDiv!==btn.dataset.div){sideLeagueActiveDiv=btn.dataset.div;renderSideLeagueContent();}});
     loadFplOverallCupPage();
     return;
@@ -15153,7 +15153,7 @@ function renderSideLeagueContent(){
         <div class="section-head" style="margin-top:32px;"><h2 style="font-size:18px;">${label} Fixtures</h2></div>
         <div class="round-tabs" id="sideLeagueRoundTabs"></div>
         <div id="sideLeagueFixtureContainer" class="fixture-grid"></div>
-        <div class="section-head" style="margin-top:32px;"><h2 style="font-size:18px;">Live Scores</h2></div>
+        <div class="section-head" style="margin-top:32px;"><h2 style="font-size:18px;">Live Scores</h2><a class="round-tab" style="text-decoration:none;white-space:nowrap;margin-left:auto" href="https://script.google.com/macros/s/AKfycbx1mlX0ZdmvWQe0Odi0fejsqNkUXp82f_PguHElT1dvcQGS6Oq4sU7ET8hf18vcSTWm9w/exec?competition=league&amp;action=fplRefresh" target="_blank" rel="noopener noreferrer">↻ Refresh Scores</a></div>
         <div id="sideLeagueLiveScoresContainer" class="state-msg">Loading…</div>`;
       
       // Same "pinned to the current round regardless of the Fixtures tab"
@@ -15184,7 +15184,7 @@ function renderSideLeagueContent(){
     ${sideLeagueTableHtml(table, { showForm: true })}
     <div class="round-tabs" id="sideLeagueRoundTabs"></div>
     <div id="sideLeagueFixtureContainer" class="fixture-grid"></div>
-    <div class="section-head" style="margin-top:32px;"><h2 style="font-size:18px;">Live Scores</h2></div>
+    <div class="section-head" style="margin-top:32px;"><h2 style="font-size:18px;">Live Scores</h2><a class="round-tab" style="text-decoration:none;white-space:nowrap;margin-left:auto" href="https://script.google.com/macros/s/AKfycbx1mlX0ZdmvWQe0Odi0fejsqNkUXp82f_PguHElT1dvcQGS6Oq4sU7ET8hf18vcSTWm9w/exec?competition=league&amp;action=fplRefresh" target="_blank" rel="noopener noreferrer">↻ Refresh Scores</a></div>
     <div id="sideLeagueLiveScoresContainer" class="state-msg">Loading…</div>`;
 
   el.querySelectorAll('#sideLeagueDivToggle .round-tab').forEach(btn=>{
