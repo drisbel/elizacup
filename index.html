@@ -14614,7 +14614,7 @@ function fplLiveSquadColHtml(teamData,sharedKeys,right=false,bench=false){
  const triple=chip==='TC'||teamData.players.some(p=>p.isTripleCaptainPlayer);
  const shared=p=>!bench&&sharedKeys.has(fplPlayerShareKey(p));
  const players=teamData.players.filter(p=>p.bench===bench);
- players.sort((a,b)=>fplFixtureSort(a,b)||Number(shared(a))-Number(shared(b)));
+ players.sort((a,b)=>Number(shared(a))-Number(shared(b))||fplFixtureSort(a,b));
  return '<div class="live-match-side">'+(bench&&chip==='BB'?'<div class="live-lineup-label">Bench Boost Active</div>':'')+players.map(p=>fplLivePlayerRowHtml(p,shared(p),bench&&chip==='BB',triple,right)).join('')+'</div>';
 }
 function fplLiveMatchupCardHtml(f, liveScores, idx){
