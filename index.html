@@ -10047,157 +10047,10 @@ document.addEventListener('click',e=>{const btn=e.target.closest('[data-division
 
 
 
-function askElizaFantasyMetric(q){
- if(/\b(transfer|transfers|trade|trades)\b/i.test(q))return 'trade';
- if(/\b(captain|captains|captaincy|captained)\b/i.test(q))return 'captain';
- if(/\b(bench|benched)\b/i.test(q))return 'bench';
- if(/\b(goalkeeper|goalkeepers|keeper|keepers|gk)\b/i.test(q))return 'keeper';
- if(/\b(ownership|owned|popular)\b/i.test(q))return 'ownership';
- if(/\b(boost|boosts|chips|chip)\b/i.test(q))return 'boost';
- return '';
-}
-async function askElizaFantasy(question,metric){
- const esc=liveEscape,q=question.toLowerCase(),norm=x=>' '+String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()+' ';
- if(/\b(last season|all time|all-time|historical|25\/26|24\/25)\b/i.test(q))return '<p>Squad statistics currently cover the 2026/27 archive only.</p>';
- if(/\b(why|efficiency|optimal|potential|regret|remaining|unused boosts)\b/i.test(q))return '<p>This specific calculation is not supported yet. Try total points, counts or average points per gameweek.</p>';
- const roddy=await cachedFetch(csvUrlFor(DIVISIONS.find(d=>d.id==='roddy')));
- if(roddy.ok)parseRoddy(Papa.parse(await roddy.text(),{skipEmptyLines:false}).data);
- await ensureOwnershipHistory();
- const archive=ownershipHistorical();
- if(!archive.length)throw Error('Squad archive unavailable');
- const latest=Math.max(...archive.map(ownershipGw));
- const div=q.match(/\b(?:division|div|d)\s*([123])\s*([abc])?\b/);
- const names=[...new Set(archive.map(t=>t.name))].sort((a,b)=>b.length-a.length);
- let rest=norm(q),found=[];
- for(const name of names){const k=norm(name);if(k.trim().length>2&&rest.includes(k)){found.push(name);rest=rest.replace(k,' ');}}
- const gw=q.match(/\b(?:gw|gameweek|round)\s*(\d+)\b/),last=q.match(/\blast\s+(\d+)\s+(?:rounds|weeks|gameweeks)\b/);
- const current=/\b(current|this week|this round|latest)\b/.test(q);
- const week=gw?Number(gw[1]):current||metric==='ownership'&&!last?latest:null;
- const min=last?latest-Math.max(1,Number(last[1]))+1:1;
- const filtered=archive.filter(t=>{
- const d=ownershipDivisionId(roddyEntries.find(e=>liveKey(e.team)===liveKey(t.name))?.division)||t.division;
- return (!div||(div[2]?d==='d'+div[1]+div[2]:d.startsWith('d'+div[1])))&&(!found.length||found.includes(t.name))&&(week===null?ownershipGw(t)>=min:ownershipGw(t)===week);
- });
- if(!filtered.length)return '<p>No archived squads match these filters.</p>';
- const pos=p=>String(p?.position||'').toUpperCase(),isGK=p=>/^(GK|GKP|GOALKEEPER|KEEPER)$/.test(pos(p));
- const capPos=/\b(defender|defenders|defence)\b/.test(q)?/^(DEF|D|DEFENDER)$/:/\b(midfielder|midfielders|midfield)\b/.test(q)?/^(MID|M|MIDFIELDER)$/:/\b(forward|forwards|striker|strikers)\b/.test(q)?/^(FWD|FW|F|FORWARD|STRIKER)$/:/\b(goalkeeper|goalkeepers|keeper|keepers|gk)\b/.test(q)?/^(GK|GKP|GOALKEEPER|KEEPER)$/:null;
- const avg=/\b(average|per gameweek|per round)\b/.test(q),low=/\b(worst|least|fewest|lowest)\b/.test(q);
- let label='',map=new Map();
- const add=(name,value,gw)=>{if(!map.has(name))map.set(name,{name,value:0,weeks:new Set()});const r=map.get(name);r.value+=value;r.weeks.add(gw);};
- if(metric==='trade'){
- await loadOwnershipFullPlayerStats();if(!ownershipFullPlayerStats.size)throw Error('Player points unavailable');
- const allowed=new Set(filtered.map(t=>liveKey(t.name)+'|'+ownershipGw(t)));
- const count=/\b(most|fewest|least|how many|number of)\s+(?:\w+\s+)?(?:trades|transfers)\b/.test(q)&&!/\b(points|impact|best|worst)\b/.test(q);
- label=count?'Incoming transfers':'Net transfer points';
- for(const t of filtered)add(t.name,0,ownershipGw(t));
- for(const t of ownershipTradeWeekRows())if(allowed.has(liveKey(t.team)+'|'+t.gw))add(t.team,count?t.ins.length:t.points,t.gw);
- }else if(metric==='ownership'){
- label='Squad ownership (team-gameweek selections)';
- for(const t of filtered)for(const p of t.players||[])add(p.name,1,ownershipGw(t));
- }else for(const t of filtered){
- let v=0;
- if(metric==='captain'){const p=ownershipEffectiveCaptain(t);label=capPos?'Effective captain selections by requested position':'Captain points (doubled, including vice-captain replacement)';v=capPos?Number(!!p&&capPos.test(pos(p))):ownershipWeeklyScores(t).captain;}
- if(metric==='bench'){label='Unused bench points (excluding Bench Boost)';v=ownershipWeeklyScores(t).bench;}
- if(metric==='keeper'){label='Selected goalkeeper points';v=(t.players||[]).filter(p=>isGK(p)&&!liveEffectiveBench(p)).reduce((n,p)=>n+ownershipPoints(p),0);}
- if(metric==='boost'){label='Boost gameweeks';const chip=String(t.chip||'').trim();v=Number(!!chip&&!/^(none|no chip|no boost|-|—|0)$/i.test(chip));}
- add(t.name,v,ownershipGw(t));
- }
- const list=[...map.values()].map(t=>({...t,rank:avg?t.value/t.weeks.size:t.value})).sort((a,b)=>(low?1:-1)*(a.rank-b.rank)||a.name.localeCompare(b.name));
- if(!list.length)return '<p>No matching statistics were found.</p>';
- const fmt=n=>Number.isInteger(n)?String(n):n.toFixed(1),limit=Math.min(66,Math.max(1,Number((q.match(/\btop\s+(\d+)/)||[])[1]||10)));
- return '<h3>'+esc(label)+'</h3><p>2026/27 · '+esc(week!==null?'Archived GW '+week:'Archived GW '+min+'–'+latest)+(div?' · Division '+esc(div[1]+(div[2]||'').toUpperCase()):'')+'</p><p><strong>'+esc(list[0].name)+'</strong> '+(list.length>1?'ranks first in this result with ':'recorded ')+fmt(list[0].rank)+(avg?' per recorded GW':'')+'.</p><div class="table-wrap"><table class="standings compact"><thead><tr><th>Rank</th><th>'+(metric==='ownership'?'Player':'Team')+'</th><th>Total</th><th>GWs</th><th>Avg/GW</th></tr></thead><tbody>'+list.slice(0,limit).map((t,i)=>'<tr><td>'+(i+1)+'</td><td style="text-align:left">'+esc(t.name)+'</td><td>'+fmt(t.value)+'</td><td>'+t.weeks.size+'</td><td>'+fmt(t.value/t.weeks.size)+'</td></tr>').join('')+'</tbody></table></div><p style="font-size:12px;opacity:.8">Source: SOKKAH HISTORY'+(metric==='trade'?' and PLAYERS EXPORT. Transfer impact uses consecutive squad snapshots and incoming minus outgoing player points.':' . Archived squads only; current live scores are not included.')+' Showing '+Math.min(limit,list.length)+' of '+list.length+'.</p>';
-}
-
-function loadAskEliza(){
- const mount=document.getElementById('statsContainer');
- mount.className='stats-overview';
- const examples=['Who has scored the most points this season?','Who has the most wins in Division 1?','Who has the best record against Kallo FC?','Compare Kallo FC and Sauce FC','Who has the best recent form?','Who has the most External Cups wins?','Who has the best captain selection?','Who captains defenders the most?','Who has wasted the most bench points?','Who has the best transfer impact?','Who has the best goalkeeper selection?','Who is the most owned player?','Who has used the most boosts?'];
- mount.innerHTML='<section class="stats-overview-card"><h3>Ask Eliza · Beta</h3><p>Ask about results, form, head-to-head, captaincy, bench points, transfers, goalkeepers, ownership or boosts. Free statistical search — no AI service.</p><form id="askElizaForm" style="display:flex;gap:8px;flex-wrap:wrap"><input id="askElizaInput" aria-label="Your statistical question" placeholder="Ask a question about Eliza..." style="flex:1;min-width:180px;padding:12px;border:1px solid #999;border-radius:6px;background:var(--card-bg,transparent);color:inherit;font:inherit" maxlength="250" required><button class="round-tab active" type="submit">Ask</button></form><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">'+examples.map((q,i)=>'<button type="button" class="round-tab" data-ask="'+i+'">'+liveEscape(q)+'</button>').join('')+'</div><div id="askElizaAnswer" aria-live="polite" style="margin-top:18px"></div></section>';
- const input=mount.querySelector('#askElizaInput'),answer=mount.querySelector('#askElizaAnswer');
- let dataPromise=null,request=0;
- const ask=async()=>{
-  const q=input.value.trim();if(!q)return;
-  const token=++request;answer.textContent='Loading recorded results…';
-  try{
-   const metric=askElizaFantasyMetric(q);if(metric){const html=await askElizaFantasy(q,metric);if(token===request&&answer.isConnected)answer.innerHTML=html;return;}
-   if(!dataPromise)dataPromise=cachedFetch(matchLogCsvUrlFor()).then(async r=>{if(!r.ok)throw Error('Match log unavailable');return Papa.parse(await r.text(),{skipEmptyLines:true}).data.slice(1);}).catch(e=>{dataPromise=null;throw e;});
-   const rows=await dataPromise;if(token!==request||!answer.isConnected)return;
-   answer.innerHTML=askElizaAnswer(q,rows);
-  }catch(e){if(token===request&&answer.isConnected)answer.textContent='Could not load the statistical data. Please try again.';}
- };
- mount.querySelector('form').onsubmit=e=>{e.preventDefault();ask();};
- mount.querySelectorAll('[data-ask]').forEach(b=>b.onclick=()=>{input.value=examples[Number(b.dataset.ask)];ask();});
-}
-function askElizaAnswer(question,rows){
- const esc=liveEscape,norm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
- const q=norm(question),names=[...new Set(rows.flatMap(r=>[cell(r,4),cell(r,6)]).filter(Boolean))].sort((a,b)=>b.length-a.length);
- const found=[];let remaining=' '+q+' ';
- for(const name of names){const k=' '+norm(name)+' ';if(k.trim().length>2&&remaining.includes(k)){found.push(name);remaining=remaining.replace(k,' ');}}
- const unsupported=/\b(CAPTAIN|CAPTAINCY|CAPTAINS|TRANSFER|TRANSFERS|BENCH|GOALKEEPER|BOOST|BOOSTS|PLAYER|PLAYERS|SQUAD|LUCK|UNLUCKIEST|LUCKIEST|PREDICT|PREDICTION|WHY|STREAK|STREAKS|OWNERSHIP)\b/.test(remaining);
- const help='<p>This beta cannot answer that question yet. Try asking about points scored, wins, losses, win percentage, recent form or head-to-head records.</p>';
- if(unsupported)return help;
- const compare=/\b(COMPARE|VERSUS|VS|AGAINST|HEAD TO HEAD|H2H)\b/.test(remaining);
- const against=/\b(AGAINST|VERSUS|VS|HEAD TO HEAD|H2H)\b/.test(remaining);
- const recent=/\b(RECENT|FORM|LAST \d+ (ROUNDS|GAMES|MATCHES|WEEKS))\b/.test(remaining);
- const scoring=/\b(SCORE|SCORED|SCORING|POINTS|AVERAGE)\b/.test(remaining);
- const losses=/\b(LOSS|LOSSES|LOST|DEFEATS)\b/.test(remaining);
- const draws=/\b(DRAW|DRAWS|DRAWN)\b/.test(remaining);
- const pct=/\b(PERCENTAGE|RATE|PERCENT|BEST RECORD|WORST RECORD)\b/.test(remaining);
- const wins=/\b(WIN|WINS|WON|RECORD|RECORDS)\b/.test(remaining);
- if(!compare&&!recent&&!scoring&&!losses&&!draws&&!pct&&!wins)return help;
- if(compare&&!found.length)return '<p>Please include a team name for a comparison.</p>';
- if(/\b(COMPARE|VERSUS|VS)\b/.test(remaining)&&found.length<2)return '<p>Please include two full team names to compare.</p>';
- const seasons=[...new Set(rows.map(r=>cell(r,1)).filter(Boolean))].sort();
- let season=seasons[seasons.length-1],all=/\b(ALL TIME|EVER|HISTORICAL|ALL SEASONS)\b/.test(remaining);
- const explicit=question.match(/\b(?:20)?(\d{2})\s*[\/-]\s*(?:20)?(\d{2})\b/);
- if(explicit){season=seasons.find(s=>norm(s)===norm(explicit[1]+'/'+explicit[2]))||explicit[1]+'/'+explicit[2];all=false;}
- else if(/\bLAST SEASON\b/.test(remaining)){season=seasons[seasons.length-2];all=false;}
- else if(against&&!/\bTHIS SEASON\b/.test(remaining))all=true;
- let comp=null,label='All competitions';
- const div=remaining.match(/\b(?:DIVISION|DIV|D)\s*([123])\s*([ABC])?\b/);
- if(div){const d=div[1],sub=div[2];comp=c=>d==='1'?/^(ELIZA|ELIZA CUP|DIV 1)$/.test(c):sub?c==='DIV '+d+sub:c==='DIV '+d||c.startsWith('DIV '+d);label='Division '+d+(sub||'');}
- else if(/\b(EXTERNAL CUPS|SD ELIM|SPORTSDECK ELIMINATOR|SOKKAH CUP)\b/.test(remaining)){comp=c=>/^(SD ELIM|SOKKAH CUP)$/.test(c);label='External Cups';if(/\bSOKKAH CUP\b/.test(remaining)){comp=c=>c==='SOKKAH CUP';label='Sokkah Cup';}else if(/\b(SD ELIM|SPORTSDECK ELIMINATOR)\b/.test(remaining)){comp=c=>c==='SD ELIM';label='Sportsdeck Eliminator';}}
- else if(/\bFA CUP\b/.test(remaining)){comp=c=>c==='FA CUP';label='FA Cup';}
- else if(/\b(ECL|CHAMPIONS LEAGUE)\b/.test(remaining)){comp=c=>c==='ECL';label='ECL';}
- else if(scoring||recent){comp=c=>/^(ELIZA|ELIZA CUP|DIV [123][ABC]?)$/.test(c);label='Division matches';}
- const last=remaining.match(/\bLAST (\d+) (?:ROUNDS|GAMES|MATCHES|WEEKS)\b/),n=last?Math.max(1,Math.min(100,Number(last[1]))):3;
- const round=remaining.match(/\b(?:ROUND|GW|GAMEWEEK) (\d+)\b/);
- const selected=rows.filter(r=>{
-  if(!all&&cell(r,1)!==season)return false;
-  if(comp&&!comp(cell(r,2).toUpperCase()))return false;
-  if(round&&norm(cell(r,3))!=='R'+round[1]&&norm(cell(r,3))!=='ROUND '+round[1])return false;
-  if((scoring||recent)&&!/^R\d+$/i.test(cell(r,3))&&label==='Division matches')return false;
-  return cell(r,5)!==''&&cell(r,7)!==''&&Number.isFinite(Number(cell(r,5)))&&Number.isFinite(Number(cell(r,7)))&&!!cell(r,8);
- });
- const map=new Map(),seen=new Set();
- for(const r of selected){
-  const a=cell(r,4),b=cell(r,6),x=Number(cell(r,5)),y=Number(cell(r,7)),winner=norm(cell(r,8));
-  if(!a||!b||!['DRAW',norm(a),norm(b)].includes(winner))continue;
-  const key=JSON.stringify([cell(r,1),cell(r,2),cell(r,3),...[a,b].sort(),a<b?x:y,a<b?y:x]);if(seen.has(key))continue;seen.add(key);
-  if(against&&found.length===1&&a!==found[0]&&b!==found[0])continue;
-  if(against&&found.length>=2&&!(found.includes(a)&&found.includes(b)))continue;
-  for(const [team,opp,score,conceded] of [[a,b,x,y],[b,a,y,x]]){
-   if(against&&found.length===1&&team===found[0])continue;
-   if(!against&&found.length&&!found.includes(team))continue;
-   if(!map.has(team))map.set(team,[]);
-   map.get(team).push({score,conceded,result:winner==='DRAW'?'d':winner===norm(team)?'w':'l'});
-  }
- }
- const stats=[...map].map(([team,games])=>{if(recent)games=games.slice(-n);const t={team,p:games.length,w:0,d:0,l:0,points:0,against:0};for(const g of games){t[g.result]++;t.points+=g.score;t.against+=g.conceded;}t.pct=100*t.w/t.p;t.avg=t.points/t.p;return t;});
- if(!stats.length)return '<p>No matching completed results were found. Try another team, season or competition.</p>';
- const metric=losses?'l':draws?'d':pct?'pct':scoring?(/\bAVERAGE\b/.test(remaining)?'avg':'points'):recent?'avg':against?'pct':'w';
- const low=/\b(WORST|LEAST|FEWEST|LOWEST)\b/.test(remaining);
- stats.sort((a,b)=>(low?1:-1)*(a[metric]-b[metric])||b.p-a.p||a.team.localeCompare(b.team));
- const metricName={l:'losses',d:'draws',pct:'win percentage',avg:'average points per match',points:'points scored',w:'wins'}[metric];
- const fmt=(v,k)=>k==='pct'?v.toFixed(1)+'%':k==='avg'?v.toFixed(1):String(v);
- const lead=stats[0],limit=remaining.match(/\bTOP (\d+)\b/),count=limit?Math.max(1,Math.min(66,Number(limit[1]))):10;
- return '<h3>'+esc(metricName.charAt(0).toUpperCase()+metricName.slice(1))+'</h3><p>'+esc([all?'All-time':season,label,recent?'Last '+n+' recorded matches per team':'',round?'Round '+round[1]:'',against?'Against '+found.join(' / '):''].filter(Boolean).join(' · '))+'</p><p><strong>'+esc(lead.team)+'</strong> '+(stats.length>1?'ranks first in this result with ':'recorded ')+esc(fmt(lead[metric],metric))+' '+esc(metricName)+'.</p><div class="table-wrap"><table class="standings compact"><thead><tr><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>For</th><th>Against</th><th>Avg</th><th>Win %</th></tr></thead><tbody>'+stats.slice(0,count).map(t=>'<tr><td style="text-align:left">'+esc(t.team)+'</td>'+['p','w','d','l','points','against','avg','pct'].map(k=>'<td>'+esc(fmt(t[k],k))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p style="font-size:12px;opacity:.8">Source: Match Log · Recorded completed matches only. Scoring defaults to regular division fixtures; form uses the latest recorded matches, not gameweek-adjusted scores. Historical names are treated separately. Showing '+Math.min(count,stats.length)+' of '+stats.length+' teams.</p>';
-}
-
 function renderStatsPage(){
   const toggleEl = document.getElementById('statsViewToggle');
   const groups = [
-    {label:'Overview',tabs:[['overview','Overview'],['askeliza','Ask Eliza (Beta)']]},
+    {label:'Overview',tabs:[['overview','Overview']]},
     {label:'Fantasy',tabs:[['ownership','Player Ownership'],['tradeusage','Trades & Boosts'],['tradesweek','Trades of the Week'],['transferimpact','Transfer Impact'],['transfers','Transfers']]},
     {label:'Competitions',tabs:[['divisionstats','Division Statistics'],['alternative','Alternative Fixtures'],['streaks','Streaks']]},
     {label:'History & Records',tabs:[['allroddy','All-Time Roddy'],['matchlog','Match Log'],['records','Records']]}
@@ -10209,7 +10062,6 @@ function renderStatsPage(){
   toggleEl.style.display='block';
   toggleEl.innerHTML='<div class="stats-category-row">'+groups.map(g=>'<button class="round-tab'+(g===group?' active':'')+'" data-tab="'+(g.tabs.some(t=>t[0]===statsSaved('group.'+g.label,''))?statsSaved('group.'+g.label,''):g.tabs[0][0])+'">'+g.label+'</button>').join('')+'</div>'+(group.tabs.length>1?'<div class="stats-subcategory-row">'+group.tabs.map(t=>'<button class="round-tab'+(t[0]===statsActiveTab?' active':'')+'" data-tab="'+t[0]+'">'+t[1]+'</button>').join('')+'</div>':'');
   toggleEl.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{statsActiveTab=btn.dataset.tab;renderStatsPage();});
-  if(statsActiveTab==="askeliza"){document.getElementById("statsHeading").textContent="Ask Eliza";document.getElementById("statsSubheading").textContent="Search Eliza statistics in your own words";loadAskEliza();return;}
   if(statsActiveTab==='overview'){
     document.getElementById('statsHeading').textContent='Statistics';
     document.getElementById('statsSubheading').textContent='Explore Eliza Cup statistics';
