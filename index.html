@@ -14550,6 +14550,8 @@ function parseFplLiveScores(rows){
       const name = rawName.replace(/\s*\((C|VC|TC)\)\s*$/i, "").trim();
       return { name, pts: cell(row, pc.nameCol + 1), status: cell(row, pc.nameCol + 2), isCaptain, isVice, isTripleCaptainPlayer, bench: pc.bench };
     }).filter(Boolean);
+    let metadata=[];try{metadata=JSON.parse(cell(row,61));}catch(e){}
+    if(Array.isArray(metadata))for(const p of players){const m=metadata.find(m=>m&&String(m.name||'').replace(/\s*\((C|VC|TC)\)\s*$/i,'').trim().toUpperCase()===p.name.toUpperCase()&&!!m.bench===p.bench);if(m)Object.assign(p,{kickoff:m.kickoff,opponent:m.opponent,homeAway:m.homeAway,fixtures:m.fixtures,status:m.status||p.status});}
     teams[team.trim().toUpperCase()] = { points, netPoints, chip, hits, players };
   }
   return teams;
@@ -14565,12 +14567,28 @@ async function fetchFplLiveScores(){
     return {};
   }
 }
+function fplFixtureDetails(p){
+ const fixtures=Array.isArray(p.fixtures)&&p.fixtures.length?p.fixtures:[p];
+ return fixtures.filter(f=>f&&(f.opponent||f.kickoff)).slice().sort((a,b)=>(Date.parse(a.kickoff)||Infinity)-(Date.parse(b.kickoff)||Infinity));
+}
+function fplFixtureLabel(f){
+ const status=String(f.status||'').toLowerCase(),ha=String(f.homeAway||'').toUpperCase();
+ const side=ha==='HOME'||ha==='H'?'H':ha==='AWAY'||ha==='A'?'A':'';
+ const time=Date.parse(f.kickoff);
+ const date=Number.isFinite(time)?new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Melbourne',weekday:'short',hour:'numeric',minute:'2-digit',hour12:true}).format(new Date(time)):'';
+ return [String(f.opponent||'')+(side?' ('+side+')':''),date,status==='finished'?'FT':status==='live'?'LIVE':''].filter(Boolean).join(' · ');
+}
+function fplFixtureSort(a,b){
+ const rank=p=>{const s=String(p.status||'').toLowerCase();return s==='finished'||s==='completed'?2:s==='live'?1:0;};
+ const time=p=>Math.min(Infinity,...fplFixtureDetails(p).map(f=>Date.parse(f.kickoff)||Infinity));
+ return rank(a)-rank(b)||time(a)-time(b)||0;
+}
 function fplLivePlayerRowHtml(p,isShared,benchBoosted,tripleCaptainActive,right=false){
  const badge=p.isCaptain?'<b class="live-captain">'+(tripleCaptainActive?'TC':'C')+'</b>':p.isVice?'<b class="live-captain vice">VC</b>':'';
  const status=(p.status||'').trim().toLowerCase();
  const kind=status==='finished'?'ft':status==='live'?'live':'pending';
  const n=parseFloat(p.pts),pts=p.isCaptain&&Number.isFinite(n)?n*(tripleCaptainActive?3:2):p.pts;
- const name='<span class="live-player-info"><span class="live-player-name"><span title="'+liveEscape(p.name)+'">'+liveEscape(p.name)+'</span>'+badge+'</span></span>';
+ const name='<span class="live-player-info"><span class="live-player-name"><span title="'+liveEscape(p.name)+'">'+liveEscape(p.name)+'</span>'+badge+'</span>'+fplFixtureDetails(p).map(f=>'<small style="display:block;font-size:10px;line-height:1.3;opacity:.8;white-space:normal">'+liveEscape(fplFixtureLabel(f))+'</small>').join('')+'</span>';
  const score='<strong class="live-points-'+kind+'" title="'+liveEscape(p.status||'Unplayed')+'">'+liveEscape(pts||pts===0?pts:'—')+'</strong>';
  return '<div class="live-player-row'+(right?' live-player-row-right':'')+(isShared?' live-player-shared':'')+(benchBoosted?' fpl-live-h2h-player-row bench-boosted':'')+'">'+(right?score+name:name+score)+'</div>';
 }
@@ -14591,7 +14609,7 @@ function fplLiveSquadColHtml(teamData,sharedKeys,right=false,bench=false){
  const triple=chip==='TC'||teamData.players.some(p=>p.isTripleCaptainPlayer);
  const shared=p=>!bench&&sharedKeys.has(fplPlayerShareKey(p));
  const players=teamData.players.filter(p=>p.bench===bench);
- if(!bench)players.sort((a,b)=>Number(shared(a))-Number(shared(b)));
+ players.sort((a,b)=>fplFixtureSort(a,b)||Number(shared(a))-Number(shared(b)));
  return '<div class="live-match-side">'+(bench&&chip==='BB'?'<div class="live-lineup-label">Bench Boost Active</div>':'')+players.map(p=>fplLivePlayerRowHtml(p,shared(p),bench&&chip==='BB',triple,right)).join('')+'</div>';
 }
 function fplLiveMatchupCardHtml(f, liveScores, idx){
