@@ -3823,7 +3823,12 @@ table.standings.compact.history-table tbody td:nth-child(2){text-align:left!impo
 #sideLeagueLiveScoresContainer .fpl-match .live-match-name,#sideLeagueLiveScoresContainer .fpl-match .fpl-live-h2h-team-name,#sideLeagueLiveScoresContainer .fpl-match .fpl-live-h2h-team-name a{font-size:14px!important;font-weight:400!important;line-height:1.25}
 #sideLeaguesContainer .fixture-team-name,#sideLeaguesContainer .fixture-team-name a{font-weight:400!important;font-size:14px}
 @media(max-width:760px){#sideLeagueLiveScoresContainer.live-match-grid{grid-template-columns:minmax(0,1fr)}#sideLeagueLiveScoresContainer .fpl-match .live-match-name,#sideLeagueLiveScoresContainer .fpl-match .fpl-live-h2h-team-name,#sideLeagueLiveScoresContainer .fpl-match .fpl-live-h2h-team-name a{font-size:13px!important}}
-</style></head>
+</style><style>
+#fplOverallCupContent .fpl-overall-live-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:10px}
+#fplOverallCupContent .fpl-overall-live-grid>.live-match{min-width:0;scroll-margin-top:90px}
+@media(max-width:760px){#fplOverallCupContent .fpl-overall-live-grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
 <body>
 
 <!-- ---------- Top nav bar (desktop) ----------
@@ -14902,7 +14907,15 @@ async function loadFplOverallCupPage(){
     const data={};data[t.name.trim().toUpperCase()]=home;data[t.opp.trim().toUpperCase()]=away;
     return fplLiveMatchupCardHtml({home:t.name,away:t.opp},data,'overall-'+t.id);
    }).filter(Boolean);
-   el.insertAdjacentHTML('beforeend','<div class="section-head" style="margin-top:24px"><h2>GW'+selected+' Head to Heads</h2></div>'+(matchups.length?'<div class="live-match-grid">'+matchups.join('')+'</div>':'<div class="state-msg">Squad data is not available for these matchups.</div>'));
+   el.insertAdjacentHTML('beforeend','<div class="section-head" style="margin-top:24px"><h2>GW'+selected+' Head to Heads</h2></div>'+(matchups.length?'<div class="live-match-grid fpl-overall-live-grid">'+matchups.join('')+'</div>':'<div class="state-msg">Squad data is not available for these matchups.</div>'));
+   el.querySelectorAll('tbody tr').forEach((tr,i)=>{
+    const t=visible[i];if(!t)return;
+    const target=document.getElementById('fpl-live-h2h-overall-'+t.id);
+    if(!target||!el.contains(target))return;
+    const btn=document.createElement('button');btn.type='button';btn.className='round-tab';btn.textContent='View live match ↓';btn.style.cssText='font-size:11px;padding:4px 7px;margin-top:4px;white-space:nowrap';
+    btn.onclick=()=>{target.open=true;target.scrollIntoView({behavior:'smooth',block:'start'});};
+    tr.lastElementChild.appendChild(btn);
+   });
    el.querySelectorAll('[data-oc-gw]').forEach(b=>b.onclick=()=>{selected=Number(b.dataset.ocGw);render();});
    const f=el.querySelector('#ocFilter');f.value=filter;f.onchange=()=>{filter=f.value;render();};
   };
