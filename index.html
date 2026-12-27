@@ -10077,8 +10077,9 @@ async function loadDivisionWeeklyAgainst(data,divId){
   const combined=[];
   for(let di=0;di<divs.length;di++){
   const div=divs[di],divId=div.id,fixtureRows=fixtureSets[di];
-  const firstTeams=new Map();let firstRound=false;
-  for(const row of fixtureRows){const cells=row.slice(33,44).map(v=>String(v??'').trim());const header=cells.find(v=>/^ROUND\s*\d+$/i.test(v));if(header){if(firstRound)break;firstRound=Number(header.match(/\d+/)[0])===1;continue;}if(!firstRound)continue;for(const v of cells)if(roster.has(liveKey(v)))firstTeams.set(liveKey(v),v);}
+  const firstTeams=new Map();
+  for(const row of fixtureRows){const name=String(row[3]??'').trim();if(roster.has(liveKey(name))&&Number.isInteger(Number(row[1]))&&Number(row[1])>=1&&Number(row[1])<=div.teams)firstTeams.set(liveKey(name),name);}
+  if(firstTeams.size!==div.teams){firstTeams.clear();for(const row of fixtureRows){const hits=row.slice(33,44).map(v=>String(v??'').trim()).filter(v=>roster.has(liveKey(v)));if(hits.length===2){for(const v of hits)firstTeams.set(liveKey(v),v);if(firstTeams.size>=div.teams)break;}}}
   const records=new Map([...firstTeams].map(([k,t])=>[k,{team:t,division:divId,rows:[]}]));
 
   const schedule=new Map();let active=0;
