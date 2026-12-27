@@ -10061,28 +10061,33 @@ async function loadDivisionWeeklyAgainst(data,divId){
  el.textContent='Loading weekly opponent positions…';
  try{
   const url=sheet=>'https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent(sheet)+'&cachebust='+Date.now();
-  const responses=await Promise.all([cachedFetch(url('SOKKAH EXPORT')),cachedFetch(url('SOKKAH HISTORY'))]);
+  const div=DIVISIONS.find(d=>d.id===divId);
+  const responses=await Promise.all([cachedFetch(url('SOKKAH EXPORT')),cachedFetch(url('SOKKAH HISTORY')),cachedFetch(csvUrlFor(div))]);
   if(responses.some(r=>!r.ok))throw Error('Weekly scores unavailable');
-  const [current,history]=await Promise.all(responses.map(async r=>parseLiveExport(Papa.parse(await r.text(),{skipEmptyLines:false}).data)));
+  const [current,history]=await Promise.all(responses.slice(0,2).map(async r=>parseLiveExport(Papa.parse(await r.text(),{skipEmptyLines:false}).data)));
+  const fixtureRows=Papa.parse(await responses[2].text(),{skipEmptyLines:false}).data;
   if(seq!==weeklyAgainstRequest||!el.isConnected)return;
   const currentGw=Math.max(0,...current.map(ownershipGw));
   if(!currentGw)throw Error('Current gameweek unavailable');
-  const roster=new Set(current.map(t=>liveKey(t.name)));
+  const roster=new Set(current.filter(t=>ownershipGw(t)===currentGw).map(t=>liveKey(t.name)));
   const byWeek=new Map();
   for(const t of history){const gw=ownershipGw(t),key=liveKey(t.name);if(!gw||gw>=currentGw||!roster.has(key))continue;if(!byWeek.has(gw))byWeek.set(gw,new Map());byWeek.get(gw).set(key,t);}
   const rank=(scores,score)=>1+scores.filter(v=>v>score).length;
   const records=new Map(data.teams.map(t=>[liveKey(t),{team:t,rows:[]}]));
-  for(const round of data.rounds){
+  const schedule=new Map();let active=0;
+  for(const row of fixtureRows){const cells=row.slice(33,44).map(v=>String(v??'').trim());const header=cells.find(v=>/^ROUND\\s*\\d+$/i.test(v));if(header){active=Number(header.match(/\\d+/)[0]);continue;}if(!active)continue;const hits=cells.filter(v=>records.has(liveKey(v)));if(hits.length!==2||liveKey(hits[0])===liveKey(hits[1]))continue;if(!schedule.has(active))schedule.set(active,[]);const fixtures=schedule.get(active);if(!fixtures.some(f=>liveKey(f.home)===liveKey(hits[0])&&liveKey(f.away)===liveKey(hits[1])))fixtures.push({home:hits[0],away:hits[1]});}
+  for(const round of [...schedule].map(([round,fixtures])=>({round,fixtures}))){
    const gw=Number(round.round);if(gw>=currentGw||gw<1||gw>(divId==='d1'?26:23))continue;
-   const games=round.fixtures.filter(f=>Number.isFinite(f.homeScore)&&Number.isFinite(f.awayScore)&&records.has(liveKey(f.home))&&records.has(liveKey(f.away)));
-   const keys=games.flatMap(f=>[liveKey(f.home),liveKey(f.away)]);
-   if(keys.length!==records.size||new Set(keys).size!==records.size)continue;
-   const scores=games.flatMap(f=>[f.homeScore,f.awayScore]);
-   const week=byWeek.get(gw),overall=new Map();
-   if(week&&week.size===roster.size&&roster.size===66){for(const [k,t] of week){const raw=String(t.scoreWithChip??'').trim();if(raw&&Number.isFinite(Number(raw)))overall.set(k,Number(raw));}}
+   const week=byWeek.get(gw);
+   if(!week)continue;
+   const games=round.fixtures.filter(f=>records.has(liveKey(f.home))&&records.has(liveKey(f.away))&&week.has(liveKey(f.home))&&week.has(liveKey(f.away))).map(f=>({...f,homeScore:Number(week.get(liveKey(f.home)).score),awayScore:Number(week.get(liveKey(f.away)).score)}));
+   const scores=[...records.keys()].map(k=>week.get(k)).filter(t=>t&&String(t.score).trim()!==''&&Number.isFinite(Number(t.score))).map(t=>Number(t.score));
+   if(scores.length!==records.size)continue;
+   const overall=new Map();
+   if(week&&week.size===66){for(const [k,t] of week){const raw=String(t.scoreWithChip??'').trim();if(raw&&Number.isFinite(Number(raw)))overall.set(k,Number(raw));}}
    const allScores=[...overall.values()];
    for(const f of games)for(const [team,opp,score] of [[f.home,f.away,f.awayScore],[f.away,f.home,f.homeScore]]){
-    const k=liveKey(opp),roddy=overall.size===roster.size&&overall.has(k)?rank(allScores,overall.get(k)):null;
+    const k=liveKey(opp),roddy=overall.size===66&&overall.has(k)?rank(allScores,overall.get(k)):null;
     records.get(liveKey(team)).rows.push({gw,opp,score,division:rank(scores,score),roddy});
    }
   }
