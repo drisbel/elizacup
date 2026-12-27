@@ -10055,17 +10055,18 @@ document.addEventListener('click',e=>{const btn=e.target.closest('[data-division
 
 
 let weeklyAgainstMode='division',weeklyAgainstRequest=0;
+let weeklyAgainstDivision='all';
 async function loadDivisionWeeklyAgainst(data,divId){
  const el=document.getElementById('divisionWeeklyAgainst'),seq=++weeklyAgainstRequest;
  if(!el)return;
  el.textContent='Loading weekly opponent positions…';
  try{
   const url=gid=>'https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/export?format=csv&gid='+gid+'&cachebust='+Date.now();
-  const div=DIVISIONS.find(d=>d.id===divId);
-  const responses=await Promise.all([cachedFetch(url(1112394011)),cachedFetch(url(469128274)),cachedFetch(url(div.gid))]);
+  const divs=DIVISIONS.filter(d=>d.type==='division');
+  const responses=await Promise.all([cachedFetch(url(1112394011)),cachedFetch(url(469128274)),...divs.map(d=>cachedFetch(url(d.gid)))]);
   if(responses.some(r=>!r.ok))throw Error('Weekly scores unavailable');
   const [current,history]=await Promise.all(responses.slice(0,2).map(async r=>parseLiveExport(Papa.parse(await r.text(),{skipEmptyLines:false}).data)));
-  const fixtureRows=Papa.parse(await responses[2].text(),{skipEmptyLines:false}).data;
+  const fixtureSets=await Promise.all(responses.slice(2).map(async r=>Papa.parse(await r.text(),{skipEmptyLines:false}).data));
   if(seq!==weeklyAgainstRequest||!el.isConnected)return;
   const currentGw=Math.max(0,...current.map(ownershipGw));
   if(!currentGw)throw Error('Current gameweek unavailable');
@@ -10073,7 +10074,13 @@ async function loadDivisionWeeklyAgainst(data,divId){
   const byWeek=new Map();
   for(const t of history){const gw=ownershipGw(t),key=liveKey(t.name);if(!gw||gw>=currentGw||!roster.has(key))continue;if(!byWeek.has(gw))byWeek.set(gw,new Map());byWeek.get(gw).set(key,t);}
   const rank=(scores,score)=>1+scores.filter(v=>v>score).length;
-  const records=new Map(data.teams.map(t=>[liveKey(t),{team:t,rows:[]}]));
+  const combined=[];
+  for(let di=0;di<divs.length;di++){
+  const div=divs[di],divId=div.id,fixtureRows=fixtureSets[di];
+  const firstTeams=new Map();let firstRound=false;
+  for(const row of fixtureRows){const cells=row.slice(33,44).map(v=>String(v??'').trim());const header=cells.find(v=>/^ROUND\s*\d+$/i.test(v));if(header){if(firstRound)break;firstRound=Number(header.match(/\d+/)[0])===1;continue;}if(!firstRound)continue;for(const v of cells)if(roster.has(liveKey(v)))firstTeams.set(liveKey(v),v);}
+  const records=new Map([...firstTeams].map(([k,t])=>[k,{team:t,division:divId,rows:[]}]));
+
   const schedule=new Map();let active=0;
   for(const row of fixtureRows){const cells=row.slice(33,44).map(v=>String(v??'').trim());const header=cells.find(v=>/^ROUND\s*\d+$/i.test(v));if(header){active=Number(header.match(/\d+/)[0]);continue;}if(!active)continue;const hits=cells.filter(v=>records.has(liveKey(v)));if(hits.length!==2||liveKey(hits[0])===liveKey(hits[1]))continue;if(!schedule.has(active))schedule.set(active,[]);const fixtures=schedule.get(active);if(!fixtures.some(f=>liveKey(f.home)===liveKey(hits[0])&&liveKey(f.away)===liveKey(hits[1])))fixtures.push({home:hits[0],away:hits[1]});}
   for(const round of [...schedule].map(([round,fixtures])=>({round,fixtures}))){
@@ -10091,11 +10098,14 @@ async function loadDivisionWeeklyAgainst(data,divId){
     records.get(liveKey(team)).rows.push({gw,opp,score,division:rank(scores,score),roddy,result:Number(week.get(liveKey(team)).score)>score?'W':Number(week.get(liveKey(team)).score)<score?'L':'D'});
    }
   }
+  combined.push(...records.values());
+  }
   function draw(){
    const mode=weeklyAgainstMode;
-   const list=[...records.values()].map(r=>{const rows=r.rows.filter(w=>w[mode]!=null);return {...r,rows,avg:rows.length?rows.reduce((a,w)=>a+w[mode],0)/rows.length:null};}).sort((a,b)=>(a.avg??Infinity)-(b.avg??Infinity)||a.team.localeCompare(b.team));
+   const list=combined.filter(r=>weeklyAgainstDivision==='all'||r.division===weeklyAgainstDivision).map(r=>{const rows=r.rows.filter(w=>w[mode]!=null);return {...r,rows,avg:rows.length?rows.reduce((a,w)=>a+w[mode],0)/rows.length:null};}).sort((a,b)=>(a.avg??Infinity)-(b.avg??Infinity)||a.team.localeCompare(b.team));
    el.className='';
-   el.innerHTML='<div class="opponent-luck-layout"><h3>Average Weekly Position Against</h3><p style="font-size:13px;opacity:.8">Lower = tougher opposition. Weekly scoring ranks, not ladder positions. Equal scores share a rank. Completed past gameweeks only. Both Division and Roddy use scores excluding chips.</p><div style="display:flex;gap:6px;margin:10px 0">'+['division','roddy'].map(m=>'<button type="button" class="round-tab'+(m===mode?' active':'')+'" data-weekly-mode="'+m+'">'+(m==='division'?'Division':'Roddy')+'</button>').join('')+'</div><div class="table-wrap" style="overflow-x:auto"><table class="standings compact league-standings opponent-luck-table"><thead><tr><th>#</th><th>Team</th><th>Played</th><th>Avg Pos Against</th></tr></thead><tbody>'+list.map((r,i)=>'<tr><td>'+(r.avg===null?'—':i+1)+'</td><td style="text-align:left;white-space:nowrap"><img class="table-team-logo" style="width:28px;height:28px;object-fit:contain;vertical-align:middle" src="logo/'+teamLogoSlug(r.team)+'.png" alt="">'+teamLink(r.team)+'</td><td>'+r.rows.length+'</td><td>'+(r.avg===null?'—':'<button type="button" class="ownership-player-link" data-weekly-detail="'+i+'">'+r.avg.toFixed(2)+'</button>')+'</td></tr>').join('')+'</tbody></table></div></div>';
+   el.innerHTML='<div class="opponent-luck-layout"><h3>Average Weekly Position Against</h3><div class="club-alt-controls"><label>Division <select data-weekly-division><option value="all">All divisions</option>'+divs.map(d=>'<option value="'+d.id+'"'+(weeklyAgainstDivision===d.id?' selected':'')+'>'+liveEscape(d.label)+'</option>').join('')+'</select></label></div><p style="font-size:13px;opacity:.8">Lower = tougher opposition. Weekly scoring ranks, not ladder positions. Equal scores share a rank. Completed past gameweeks only. Both Division and Roddy use scores excluding chips.</p><div style="display:flex;gap:6px;margin:10px 0">'+['division','roddy'].map(m=>'<button type="button" class="round-tab'+(m===mode?' active':'')+'" data-weekly-mode="'+m+'">'+(m==='division'?'Division':'Roddy')+'</button>').join('')+'</div><div class="table-wrap" style="overflow-x:auto"><table class="standings compact league-standings opponent-luck-table"><thead><tr><th>#</th><th>Team</th>'+(weeklyAgainstDivision==='all'?'<th>Div</th>':'')+'<th>Played</th><th>Avg Pos Against</th></tr></thead><tbody>'+list.map((r,i)=>'<tr><td>'+(r.avg===null?'—':i+1)+'</td><td style="text-align:left;white-space:nowrap"><img class="table-team-logo" style="width:28px;height:28px;object-fit:contain;vertical-align:middle" src="logo/'+teamLogoSlug(r.team)+'.png" alt="">'+teamLink(r.team)+'</td>'+(weeklyAgainstDivision==='all'?'<td>'+r.division.replace('d','').toUpperCase()+'</td>':'')+'<td>'+r.rows.length+'</td><td>'+(r.avg===null?'—':'<button type="button" class="ownership-player-link" data-weekly-detail="'+i+'">'+r.avg.toFixed(2)+'</button>')+'</td></tr>').join('')+'</tbody></table></div></div>';
+   el.querySelector('[data-weekly-division]').onchange=e=>{weeklyAgainstDivision=e.target.value;draw();};
    el.querySelectorAll('[data-weekly-mode]').forEach(b=>b.onclick=()=>{weeklyAgainstMode=b.dataset.weeklyMode;draw();});
    el.querySelectorAll('[data-weekly-detail]').forEach(b=>b.onclick=()=>{
     const r=list[Number(b.dataset.weeklyDetail)],d=document.createElement('dialog');
