@@ -10060,9 +10060,9 @@ async function loadDivisionWeeklyAgainst(data,divId){
  if(!el)return;
  el.textContent='Loading weekly opponent positions…';
  try{
-  const url=sheet=>'https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent(sheet)+'&cachebust='+Date.now();
+  const url=gid=>'https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/export?format=csv&gid='+gid+'&cachebust='+Date.now();
   const div=DIVISIONS.find(d=>d.id===divId);
-  const responses=await Promise.all([cachedFetch(url('SOKKAH EXPORT')),cachedFetch(url('SOKKAH HISTORY')),cachedFetch(csvUrlFor(div))]);
+  const responses=await Promise.all([cachedFetch(url(1112394011)),cachedFetch(url(469128274)),cachedFetch(url(div.gid))]);
   if(responses.some(r=>!r.ok))throw Error('Weekly scores unavailable');
   const [current,history]=await Promise.all(responses.slice(0,2).map(async r=>parseLiveExport(Papa.parse(await r.text(),{skipEmptyLines:false}).data)));
   const fixtureRows=Papa.parse(await responses[2].text(),{skipEmptyLines:false}).data;
@@ -10075,7 +10075,7 @@ async function loadDivisionWeeklyAgainst(data,divId){
   const rank=(scores,score)=>1+scores.filter(v=>v>score).length;
   const records=new Map(data.teams.map(t=>[liveKey(t),{team:t,rows:[]}]));
   const schedule=new Map();let active=0;
-  for(const row of fixtureRows){const cells=row.slice(33,44).map(v=>String(v??'').trim());const header=cells.find(v=>/^ROUND\\s*\\d+$/i.test(v));if(header){active=Number(header.match(/\\d+/)[0]);continue;}if(!active)continue;const hits=cells.filter(v=>records.has(liveKey(v)));if(hits.length!==2||liveKey(hits[0])===liveKey(hits[1]))continue;if(!schedule.has(active))schedule.set(active,[]);const fixtures=schedule.get(active);if(!fixtures.some(f=>liveKey(f.home)===liveKey(hits[0])&&liveKey(f.away)===liveKey(hits[1])))fixtures.push({home:hits[0],away:hits[1]});}
+  for(const row of fixtureRows){const cells=row.slice(33,44).map(v=>String(v??'').trim());const header=cells.find(v=>/^ROUND\s*\d+$/i.test(v));if(header){active=Number(header.match(/\d+/)[0]);continue;}if(!active)continue;const hits=cells.filter(v=>records.has(liveKey(v)));if(hits.length!==2||liveKey(hits[0])===liveKey(hits[1]))continue;if(!schedule.has(active))schedule.set(active,[]);const fixtures=schedule.get(active);if(!fixtures.some(f=>liveKey(f.home)===liveKey(hits[0])&&liveKey(f.away)===liveKey(hits[1])))fixtures.push({home:hits[0],away:hits[1]});}
   for(const round of [...schedule].map(([round,fixtures])=>({round,fixtures}))){
    const gw=Number(round.round);if(gw>=currentGw||gw<1||gw>(divId==='d1'?26:23))continue;
    const week=byWeek.get(gw);
