@@ -3828,7 +3828,7 @@ table.standings.compact.history-table tbody td:nth-child(2){text-align:left!impo
 #fplOverallCupContent .fpl-overall-live-grid>.live-match{min-width:0;scroll-margin-top:90px}
 @media(max-width:760px){#fplOverallCupContent .fpl-overall-live-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
-</head>
+<style>.weekly-against-detail th,.weekly-against-detail td{min-width:0!important;max-width:none!important;padding:8px 4px!important;white-space:normal!important;box-sizing:border-box}.weekly-against-detail{min-width:0!important;width:100%!important;table-layout:fixed!important}.weekly-against-detail td:nth-child(2){overflow-wrap:anywhere}.weekly-against-detail th{font-size:11px!important}</style></head>
 <body>
 
 <!-- ---------- Top nav bar (desktop) ----------
@@ -10088,7 +10088,7 @@ async function loadDivisionWeeklyAgainst(data,divId){
    const allScores=[...overall.values()];
    for(const f of games)for(const [team,opp,score] of [[f.home,f.away,f.awayScore],[f.away,f.home,f.homeScore]]){
     const k=liveKey(opp),roddy=overall.size===66&&overall.has(k)?rank(allScores,overall.get(k)):null;
-    records.get(liveKey(team)).rows.push({gw,opp,score,division:rank(scores,score),roddy});
+    records.get(liveKey(team)).rows.push({gw,opp,score,division:rank(scores,score),roddy,result:Number(week.get(liveKey(team)).score)>score?'W':Number(week.get(liveKey(team)).score)<score?'L':'D'});
    }
   }
   function draw(){
@@ -10101,7 +10101,7 @@ async function loadDivisionWeeklyAgainst(data,divId){
     const r=list[Number(b.dataset.weeklyDetail)],d=document.createElement('dialog');
     d.style.cssText='width:min(560px,94vw);max-height:85vh;overflow:auto;border-radius:10px;padding:16px;background:var(--card-bg, #fff);color:var(--text, #222)';
     const logo=(team,size)=>'<img src="logo/'+teamLogoSlug(team)+'.png" alt="" style="width:'+size+'px;height:'+size+'px;object-fit:contain;object-position:center;flex-shrink:0" onerror="this.style.visibility=\'hidden\'">';
-    d.innerHTML='<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">'+logo(r.team,44)+'<div style="min-width:0"><h3 style="margin:0;color:inherit">'+liveEscape(r.team)+'</h3><p style="margin:4px 0 0;color:inherit">Average position against: <strong>'+r.avg.toFixed(2)+'</strong> · '+(mode==='division'?'Division':'Roddy')+'</p></div></div><div class="table-wrap"><table class="standings compact" style="width:100%;color:inherit"><thead><tr><th>GW</th><th>Opponent</th><th style="white-space:nowrap">Weekly rank</th></tr></thead><tbody>'+r.rows.map(w=>'<tr><td>'+w.gw+'</td><td style="text-align:left"><span style="display:flex;align-items:center;gap:8px">'+logo(w.opp,30)+'<span>'+liveEscape(w.opp)+'</span></span></td><td style="text-align:center;font-weight:700;color:inherit">'+w[mode]+'</td></tr>').join('')+'</tbody></table></div><button class="round-tab" type="button" style="margin-top:12px">Close</button>';
+    d.innerHTML='<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">'+logo(r.team,44)+'<div style="min-width:0"><h3 style="margin:0;color:inherit">'+liveEscape(r.team)+'</h3><p style="margin:4px 0 0;color:inherit">Average position against: <strong>'+r.avg.toFixed(2)+'</strong> · '+(mode==='division'?'Division':'Roddy')+'</p></div></div><div style="width:100%;overflow:visible"><table class="standings compact weekly-against-detail" style="width:100%;min-width:0!important;table-layout:fixed;color:inherit"><colgroup><col style="width:9%"><col style="width:57%"><col style="width:17%"><col style="width:17%"></colgroup><thead><tr><th>GW</th><th>Opponent</th><th>Rank</th><th>Result</th></tr></thead><tbody>'+r.rows.map(w=>'<tr><td>'+w.gw+'</td><td style="text-align:left"><span style="display:flex;align-items:center;gap:8px">'+logo(w.opp,30)+'<span style="white-space:normal;overflow-wrap:anywhere;min-width:0">'+liveEscape(w.opp)+'</span></span></td><td style="text-align:center;font-weight:700;color:inherit">'+w[mode]+'</td><td style="text-align:center"><span style="display:inline-block;min-width:22px;padding:3px 5px;border-radius:5px;color:white;background:'+(w.result==='W'?'#27834c':w.result==='L'?'#b34836':'#777')+'">'+w.result+'</span></td></tr>').join('')+'</tbody></table></div><button class="round-tab" type="button" style="margin-top:12px">Close</button>';
     d.querySelector('button').onclick=()=>d.close();d.addEventListener('close',()=>d.remove(),{once:true});document.body.appendChild(d);d.showModal();
    });
   }
