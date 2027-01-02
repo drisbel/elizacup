@@ -3843,6 +3843,15 @@ table.standings.compact.history-table tbody td:nth-child(2){text-align:left!impo
 #sokkahCupContent .sc-sokkah-matchups .sc-logo{flex:0 0 24px}
 #sokkahCupContent .sc-sokkah-matchups .sc-score{white-space:nowrap!important}
 }
+</style><style>
+.live-situation{padding:6px 8px;background:#202b3e;color:#fff;text-align:center;font-size:12px;line-height:1.35;border-top:1px solid rgba(255,255,255,.16)}
+.live-situation-grid{display:grid;grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr);align-items:center;gap:4px}
+.live-situation-grid>div{min-width:0;overflow-wrap:anywhere}
+.live-situation-player{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;max-width:100%}
+.live-situation-player img{width:16px;height:16px;object-fit:contain;flex:none}
+.live-situation-v,.live-situation-final{color:#f5cf65;font-weight:700}
+.live-situation small{display:block;color:#cbd5e1;font-size:10px;margin-top:3px}
+@media(max-width:600px){.live-situation{font-size:11px;padding:5px 4px}}
 </style></head>
 <body>
 
@@ -5655,6 +5664,22 @@ function livePendingSubNotes(squad){
   return {name:p.name,club:p.club,points};
  });
 }
+function liveSituationHtml(a,b,decided){
+ if(!liveScoresAvailable()||!liveSquadHasCurrentScores(a)||!liveSquadHasCurrentScores(b)||a?.score==null||b?.score==null||a.score===''||b.score==='')return '';
+ const sa=Number(a.score),sb=Number(b.score);if(!Number.isFinite(sa)||!Number.isFinite(sb))return '';
+ const wrap=(body)=>'<div class="live-situation">'+body+'</div>';
+ if(decided)return wrap('<span class="live-situation-final">MATCH DECIDED</span>');
+ const left=liveSquadLineup(a,false).starters,right=liveSquadLineup(b,false).starters;
+ if(!left.length||!right.length)return '';
+ const remaining=p=>!['ft','dnp','bye'].includes(liveMatchStatusInfo(p).kind)&&liveSubstitutionStatus(p)!=='off';
+ const multiplier=(p,t)=>liveCaptainKey(p)==='C'?2:liveCaptainKey(p)==='VC'&&!liveCaptainHasScored(t)?null:1;
+ const pending=liveHasPendingAutoSub(a)||liveHasPendingAutoSub(b);
+ const uncertain=[...left.map(p=>[p,a]),...right.map(p=>[p,b])].some(([p,t])=>remaining(p)&&multiplier(p,t)===null);
+ const side=(own,other,t,u,lead)=>{const parts=[];if(lead>0)parts.push('<b>'+liveEscape(lead)+' PTS</b>');
+ for(const p of own.filter(remaining)){const q=other.find(q=>liveKey(q.name)===liveKey(p.name)&&remaining(q));const m=multiplier(p,t),n=q?multiplier(q,u):0;const diff=(m??1)-(n??1);if(diff<=0)continue;const crest=liveALeagueLogo(p.club);parts.push('<span class="live-situation-player">'+(crest?'<img src="'+liveEscape(crest)+'" alt="" onerror="this.style.display=\'none\'">':'')+liveEscape(p.name)+(diff>1?' ×'+diff:'')+(liveMatchStatusInfo(p).kind==='live'?' (live)':'')+'</span>');}
+ return parts.join('<span class="live-situation-plus"> + </span>')||'—';};
+ return wrap('<div class="live-situation-grid"><div>'+side(left,right,a,b,sa-sb)+'</div><b class="live-situation-v">V</b><div>'+side(right,left,b,a,sb-sa)+'</div></div>'+((pending||uncertain)?'<small>Provisional · '+(pending?'subs pending':'captaincy pending')+'</small>':''));
+}
 function liveMatchHtml(f){
  const a=liveFindTeam(f.a),b=liveFindTeam(f.b);
  const preRound=!liveScoresAvailable();
@@ -5680,7 +5705,7 @@ function liveMatchHtml(f){
  <div class="live-match-name live-match-left"><span title="${liveEscape(f.a)}">${liveEscape(f.a)}</span><img src="${liveEscape(logo(f.a))}" alt="" onerror="this.style.visibility='hidden'">${liveScoresAvailable()?liveHeaderProgressHtml(a):''}</div>
  ${liveScoresAvailable()?`<strong class="live-match-score${decided?' live-match-decided':''}" ${decided?'title="Match decided: no unique players remaining"':''}><span class="${winner==='left'?'live-match-winner':protectedLeader==='left'?'live-match-protected':''}">${liveEscape(liveSquadHasCurrentScores(a)?(a?.score??'—'):'—')}${liveOverrideMark(liveSquadHasCurrentScores(a)&&a?.scoreOverrideDelta)}</span><span class="live-score-dash">–</span><span class="${winner==='right'?'live-match-winner':protectedLeader==='right'?'live-match-protected':''}">${liveEscape(liveSquadHasCurrentScores(b)?(b?.score??'—'):'—')}${liveOverrideMark(liveSquadHasCurrentScores(b)&&b?.scoreOverrideDelta)}</span></strong>`:`<strong class="live-match-score live-match-versus" aria-label="versus">v</strong>`}
  <div class="live-match-name live-match-right">${liveScoresAvailable()?liveHeaderProgressHtml(b):''}<img src="${liveEscape(logo(f.b))}" alt="" onerror="this.style.visibility='hidden'"><span title="${liveEscape(f.b)}">${liveEscape(f.b)}</span></div>
- </div></summary>${liveScoresAvailable()&&liveExportTeams.some(t=>liveSquadHasCurrentScores(t)&&t.players.some(p=>p.scoreOverride))?'<div class="live-override-notice">* Scores may change due to a Sokkah scoring issue. Asterisks indicate temporary corrections.</div>':''}${pendingNotice}${!liveScoresAvailable()?`<div class="live-predeadline-notice" role="status">PRE-DEADLINE · Teams are not live until the deadline. Lineups shown are provisional; player scores will appear once current-gameweek scoring begins.</div>`:""}<div class="live-match-detail live-match-body"><div class="live-lineup-label live-lineup-wide">Starting XI</div><div class="live-match-side">${livePlayerHtml(a,b,false,'starters',preRound)}</div><div class="live-match-side">${livePlayerHtml(b,a,true,'starters',preRound)}</div><div class="live-lineup-label live-lineup-wide">Bench</div><div class="live-match-side">${livePlayerHtml(a,b,false,'bench',preRound)}</div><div class="live-match-side">${livePlayerHtml(b,a,true,'bench',preRound)}</div></div><div class="live-match-detail live-pitch-grid" style="--live-theme:${theme.background}" hidden><div class="live-formation-side"><div class="live-formation-side-title"><img src="${liveEscape(logo(f.a))}" alt="" onerror="this.style.display='none'"><span>${liveEscape(f.a)}</span></div><div class="live-formation-pitch-wrap">${clubSquadHtml(a,preRound)||'<div class="live-no-data">Awaiting team export</div>'}</div></div><div class="live-formation-side"><div class="live-formation-side-title"><img src="${liveEscape(logo(f.b))}" alt="" onerror="this.style.display='none'"><span>${liveEscape(f.b)}</span></div><div class="live-formation-pitch-wrap">${clubSquadHtml(b,preRound)||'<div class="live-no-data">Awaiting team export</div>'}</div></div></div><div class="live-view-controls" role="group" aria-label="Matchup view"><span class="live-view-caption">DISPLAY</span><button type="button" class="live-view-btn active" data-view="list">List</button><button type="button" class="live-view-btn" data-view="pitch">Pitch</button></div></details>`;
+ </div>${liveSituationHtml(a,b,decided)}</summary>${liveScoresAvailable()&&liveExportTeams.some(t=>liveSquadHasCurrentScores(t)&&t.players.some(p=>p.scoreOverride))?'<div class="live-override-notice">* Scores may change due to a Sokkah scoring issue. Asterisks indicate temporary corrections.</div>':''}${pendingNotice}${!liveScoresAvailable()?`<div class="live-predeadline-notice" role="status">PRE-DEADLINE · Teams are not live until the deadline. Lineups shown are provisional; player scores will appear once current-gameweek scoring begins.</div>`:""}<div class="live-match-detail live-match-body"><div class="live-lineup-label live-lineup-wide">Starting XI</div><div class="live-match-side">${livePlayerHtml(a,b,false,'starters',preRound)}</div><div class="live-match-side">${livePlayerHtml(b,a,true,'starters',preRound)}</div><div class="live-lineup-label live-lineup-wide">Bench</div><div class="live-match-side">${livePlayerHtml(a,b,false,'bench',preRound)}</div><div class="live-match-side">${livePlayerHtml(b,a,true,'bench',preRound)}</div></div><div class="live-match-detail live-pitch-grid" style="--live-theme:${theme.background}" hidden><div class="live-formation-side"><div class="live-formation-side-title"><img src="${liveEscape(logo(f.a))}" alt="" onerror="this.style.display='none'"><span>${liveEscape(f.a)}</span></div><div class="live-formation-pitch-wrap">${clubSquadHtml(a,preRound)||'<div class="live-no-data">Awaiting team export</div>'}</div></div><div class="live-formation-side"><div class="live-formation-side-title"><img src="${liveEscape(logo(f.b))}" alt="" onerror="this.style.display='none'"><span>${liveEscape(f.b)}</span></div><div class="live-formation-pitch-wrap">${clubSquadHtml(b,preRound)||'<div class="live-no-data">Awaiting team export</div>'}</div></div></div><div class="live-view-controls" role="group" aria-label="Matchup view"><span class="live-view-caption">DISPLAY</span><button type="button" class="live-view-btn active" data-view="list">List</button><button type="button" class="live-view-btn" data-view="pitch">Pitch</button></div></details>`;
 }
 function parseLiveFixtures(blocks){
  const result=[];const probes=[];
