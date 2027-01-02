@@ -5666,25 +5666,29 @@ function livePendingSubNotes(squad){
 }
 function liveSituationHtml(a,b,decided){
  if(!liveScoresAvailable()||!liveSquadHasCurrentScores(a)||!liveSquadHasCurrentScores(b)||a?.score==null||b?.score==null||a.score===''||b.score==='')return '';
- const sa=Number(a.score),sb=Number(b.score);if(!Number.isFinite(sa)||!Number.isFinite(sb))return '';
+ const sa=Number(a.score)+livePendingSubNotes(a).reduce((n,p)=>n+p.points,0),sb=Number(b.score)+livePendingSubNotes(b).reduce((n,p)=>n+p.points,0);if(!Number.isFinite(sa)||!Number.isFinite(sb))return '';
  const wrap=(body)=>'<div class="live-situation">'+body+'</div>';
  const roundStatuses=liveExportTeams.filter(t=>liveRoundNumber(t.gameweek)===liveRoundNumber(liveCurrentRound)).flatMap(t=>(t.players||[]).map(liveMatchStatusInfo));
  if(roundStatuses.some(x=>x.kind==='ft')&&roundStatuses.every(x=>['ft','dnp','bye'].includes(x.kind)))return '';
  if(decided)return wrap('<span class="live-situation-final">'+(sa===sb?'MATCH DECIDED – DRAW':'MATCH DECIDED – '+liveEscape(sa>sb?a.name:b.name)+' 🏠')+'</span>');
  const protectedSide=liveProtectedLeader(a,b);
  if(protectedSide)return wrap('<span class="live-situation-final">'+liveEscape(protectedSide==='left'?a.name:b.name)+' LEADING – OPPONENT HAS NO UNIQUES LEFT</span>');
- const left=liveSquadLineup(a,false).starters,right=liveSquadLineup(b,false).starters;
+ const left=liveDisplayLineup(a,false).starters,right=liveDisplayLineup(b,false).starters;
  if(!left.length||!right.length)return '';
  const remaining=p=>!['ft','dnp','bye'].includes(liveMatchStatusInfo(p).kind)&&liveSubstitutionStatus(p)!=='off';
  const multiplier=(p,t)=>liveCaptainKey(p)==='C'?2:liveCaptainKey(p)==='VC'&&!liveCaptainHasScored(t)?null:1;
  const pending=liveHasPendingAutoSub(a)||liveHasPendingAutoSub(b);
+ const adjusted=left.some(p=>p.provisionalSub==='on')||right.some(p=>p.provisionalSub==='on');
+ // Include the first unresolved eligible bench player, without skipping bench priority.
+ const includePending=(t,line)=>{const bench=liveDisplayLineup(t,false).bench;const used=new Set();const keeper=p=>/^(GK|GKP|GOALKEEPER|KEEPER)$/i.test(String(p.position||'').trim());for(let i=0;i<line.length;i++){const p=line[i];if(!['dnp','bye'].includes(liveMatchStatusInfo(p).kind))continue;const q=bench.find(q=>!used.has(q)&&!q.provisionalSub&&liveSubstitutionStatus(q)===''&&keeper(q)===keeper(p)&&!['dnp','bye'].includes(liveMatchStatusInfo(q).kind));if(q&&remaining(q)){used.add(q);line[i]={...q,provisionalSub:'pending'};}}};
+ includePending(a,left);includePending(b,right);
  const uncertain=[...left.map(p=>[p,a]),...right.map(p=>[p,b])].some(([p,t])=>remaining(p)&&multiplier(p,t)===null);
  const uniqueCount=(own,other,t,u)=>own.filter(remaining).filter(p=>{const q=other.find(q=>liveKey(q.name)===liveKey(p.name)&&remaining(q));return (multiplier(p,t)??1)>(q?(multiplier(q,u)??1):0);}).length;
  if(uniqueCount(left,right,a,b)>3||uniqueCount(right,left,b,a)>3)return '';
  const side=(own,other,t,u,lead)=>{const parts=[];if(lead>0)parts.push('<b>'+liveEscape(lead)+' PTS</b>');
- for(const p of own.filter(remaining).sort((p,q)=>liveFixtureClubRank(liveCurrentRound,p.club)-liveFixtureClubRank(liveCurrentRound,q.club))){const q=other.find(q=>liveKey(q.name)===liveKey(p.name)&&remaining(q));const m=multiplier(p,t),n=q?multiplier(q,u):0;const diff=(m??1)-(n??1);if(diff<=0)continue;const crest=liveALeagueLogo(p.club);parts.push('<span class="live-situation-player">'+(crest?'<img src="'+liveEscape(crest)+'" alt="" onerror="this.style.display=\'none\'">':'')+liveEscape(p.name)+(diff>1?' ×'+diff:'')+(liveMatchStatusInfo(p).kind==='live'?' (live)':'')+'</span>');}
+ for(const p of own.filter(remaining).sort((p,q)=>liveFixtureClubRank(liveCurrentRound,p.club)-liveFixtureClubRank(liveCurrentRound,q.club))){const q=other.find(q=>liveKey(q.name)===liveKey(p.name)&&remaining(q));const m=multiplier(p,t),n=q?multiplier(q,u):0;const diff=(m??1)-(n??1);if(diff<=0)continue;const crest=liveALeagueLogo(p.club);parts.push('<span class="live-situation-player">'+(crest?'<img src="'+liveEscape(crest)+'" alt="" onerror="this.style.display=\'none\'">':'')+liveEscape(p.name)+(p.provisionalSub==='pending'?' (sub)':'')+(diff>1?' ×'+diff:'')+(liveMatchStatusInfo(p).kind==='live'?' (live)':'')+'</span>');}
  return parts.join('<span class="live-situation-plus"> + </span>')||'—';};
- return wrap('<div class="live-situation-grid"><div>'+side(left,right,a,b,sa-sb)+'</div><b class="live-situation-v">V</b><div>'+side(right,left,b,a,sb-sa)+'</div></div>'+((pending||uncertain)?'<small>Provisional · '+(pending?'subs pending':'captaincy pending')+'</small>':''));
+ return wrap('<div class="live-situation-grid"><div>'+side(left,right,a,b,sa-sb)+'</div><b class="live-situation-v">V</b><div>'+side(right,left,b,a,sb-sa)+'</div></div>'+((pending||adjusted||uncertain)?'<small>'+(uncertain?'Provisional · captaincy pending':'Includes provisional autosubs')+'</small>':''));
 }
 function liveMatchHtml(f){
  const a=liveFindTeam(f.a),b=liveFindTeam(f.b);
