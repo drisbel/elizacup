@@ -5668,7 +5668,9 @@ function liveSituationHtml(a,b,decided){
  if(!liveScoresAvailable()||!liveSquadHasCurrentScores(a)||!liveSquadHasCurrentScores(b)||a?.score==null||b?.score==null||a.score===''||b.score==='')return '';
  const sa=Number(a.score),sb=Number(b.score);if(!Number.isFinite(sa)||!Number.isFinite(sb))return '';
  const wrap=(body)=>'<div class="live-situation">'+body+'</div>';
- if(decided)return wrap('<span class="live-situation-final">MATCH DECIDED</span>');
+ const roundStatuses=liveExportTeams.filter(t=>liveRoundNumber(t.gameweek)===liveRoundNumber(liveCurrentRound)).flatMap(t=>(t.players||[]).map(liveMatchStatusInfo));
+ if(roundStatuses.some(x=>x.kind==='ft')&&roundStatuses.every(x=>['ft','dnp','bye'].includes(x.kind)))return '';
+ if(decided)return wrap('<span class="live-situation-final">'+(sa===sb?'MATCH DECIDED – DRAW':'🏠 MATCH DECIDED – '+liveEscape(sa>sb?a.name:b.name))+'</span>');
  const left=liveSquadLineup(a,false).starters,right=liveSquadLineup(b,false).starters;
  if(!left.length||!right.length)return '';
  const remaining=p=>!['ft','dnp','bye'].includes(liveMatchStatusInfo(p).kind)&&liveSubstitutionStatus(p)!=='off';
