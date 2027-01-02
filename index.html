@@ -5675,6 +5675,8 @@ function liveSituationHtml(a,b,decided){
  const multiplier=(p,t)=>liveCaptainKey(p)==='C'?2:liveCaptainKey(p)==='VC'&&!liveCaptainHasScored(t)?null:1;
  const pending=liveHasPendingAutoSub(a)||liveHasPendingAutoSub(b);
  const uncertain=[...left.map(p=>[p,a]),...right.map(p=>[p,b])].some(([p,t])=>remaining(p)&&multiplier(p,t)===null);
+ const uniqueCount=(own,other,t,u)=>own.filter(remaining).filter(p=>{const q=other.find(q=>liveKey(q.name)===liveKey(p.name)&&remaining(q));return (multiplier(p,t)??1)>(q?(multiplier(q,u)??1):0);}).length;
+ if(uniqueCount(left,right,a,b)>3||uniqueCount(right,left,b,a)>3)return '';
  const side=(own,other,t,u,lead)=>{const parts=[];if(lead>0)parts.push('<b>'+liveEscape(lead)+' PTS</b>');
  for(const p of own.filter(remaining)){const q=other.find(q=>liveKey(q.name)===liveKey(p.name)&&remaining(q));const m=multiplier(p,t),n=q?multiplier(q,u):0;const diff=(m??1)-(n??1);if(diff<=0)continue;const crest=liveALeagueLogo(p.club);parts.push('<span class="live-situation-player">'+(crest?'<img src="'+liveEscape(crest)+'" alt="" onerror="this.style.display=\'none\'">':'')+liveEscape(p.name)+(diff>1?' ×'+diff:'')+(liveMatchStatusInfo(p).kind==='live'?' (live)':'')+'</span>');}
  return parts.join('<span class="live-situation-plus"> + </span>')||'—';};
